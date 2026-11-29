@@ -1690,3 +1690,66 @@ html.ui2 .prefs .set .b.on:not(.segc .b) { background: color-mix(in srgb, var(--
 html.ui2 .prefs .set .b.on:not(.segc .b)::before { background: var(--accent) !important; box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent) !important; }
 html.ui2 .prefs .set { border: 0 !important; border-radius: 14px !important; }
 html.ui2 .prefs .set .b:not(.segc .b):not(.tg)::before { display: none !important; }
+/* full-screen clip editor: its floating tools (Lane / ⋯ / close) get their own rail on the right, so no step, note or lane value is under
+   them (the last steps of a pattern and the notes at the right edge could not be reached) */
+html.ui2 #view-arr.edfull .ed-root { right: calc(64px + var(--sar, 0px)) !important; }
+html.ui2 #edf2 { right: max(6px, var(--sar)); }
+/* names and values of steppers and upright faders never end in "…": they break onto a second line (there is room above and below them)
+   - "Oscillator Kind", "Saw + Square", "Pulse Width", "Supersaw" read whole */
+.u2st .n, .u2st .sv, .u2vs .n { white-space: normal; overflow: hidden; text-overflow: clip; text-align: center; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.u2st .n, .u2vs .n { font-size: 9.5px; line-height: 1.12; }
+.u2st .sv { font-size: 11.5px; line-height: 1.15; }
+/* drum card: the display shows the chosen pad's sample; pads fill the card's height (FLM-like pads, names on up to two lines); the pad's
+   five controls are knobs in one row */
+.u2padscr { position: absolute; inset: 0; display: flex; flex-direction: column-reverse; padding: 46px 12px 42px; gap: 6px; }   /* under the title bar, above the Pad & sample chip */
+.u2padwave { flex: 1 1 auto; width: 100%; min-height: 0; display: block; }
+.u2padinfo { flex: none; font: 600 10.5px/1.2 var(--font); color: color-mix(in srgb, var(--text) 70%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.u2c.v3.drum .u2drum { align-items: stretch; }
+.u2c.v3.drum .u2pads { align-self: stretch !important; grid-auto-rows: minmax(38px, 1fr) !important; align-content: stretch !important; max-height: none; }
+.u2c.v3.drum .u2pad { height: auto; min-height: 38px; display: flex; align-items: flex-end; padding: 6px 8px; }
+.u2c.v3.drum .u2pad span { white-space: normal; text-overflow: clip; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.15; overflow-wrap: anywhere; }
+.u2c.v3.drum .u2padctl { grid-template-columns: repeat(5, 58px) !important; grid-auto-rows: 66px !important; }
+/* mixer: the pan row fits its 92 px strip (label + ring + value were 102 px: the value stuck out past the strip's edge) */
+html.ui2 .m2-panrow { padding: 0 6px !important; gap: 4px !important; overflow: hidden; }
+html.ui2 .m2-pv { min-width: 0 !important; width: auto !important; flex: 0 1 auto; font-size: 10px !important; }
+/* an effect's output column (Mix / Gain) at the right edge of every page */
+.u2cols > .u2col.out { flex: none !important; width: 58px; min-width: 58px; display: flex; flex-direction: column; justify-content: space-evenly; gap: 4px; padding: 2px 0;
+  border-radius: 16px; background: var(--panel2); }
+.u2cols > .u2col.out > .u2d { background: none !important; flex: 1 1 0; min-height: 0; }
+/* instrument pages fill their width like the effect pages: every control in its own tile, the tiles grow (to a sane maximum) across the
+   page instead of leaving its right half empty; knobs grow with their tile */
+.u2c.v3.inst .u2cols:not(.fx) { justify-content: flex-start; }
+.u2c.v3.inst .u2cols:not(.fx) > :is(.u2st, .u2vs) { flex: 1 1 0 !important; max-width: 118px !important; border-radius: 14px !important; background: rgba(255, 255, 255, .045) !important; }
+.u2c.v3.inst .u2cols:not(.fx) > .u2vs { min-width: 50px !important; }
+.u2c.v3.inst .u2cols:not(.fx) > .u2col.kn { flex: 1 1 0 !important; grid-auto-columns: minmax(60px, 112px) !important; justify-content: stretch; }
+.u2c.v3.inst .u2cols:not(.fx) > .u2col.kn > .u2d { border-radius: 14px !important; background: rgba(255, 255, 255, .045) !important; container-type: size; }
+.u2c.v3.inst .u2cols:not(.fx) > .u2col.kn > .u2d svg { width: clamp(30px, min(100cqw - 14px, 100cqh - 30px), 62px) !important; height: clamp(30px, min(100cqw - 14px, 100cqh - 30px), 62px) !important; }
+.u2c.v3.inst .u2cols:not(.fx) > .u2col.tg { flex: 1 1 0 !important; max-width: 230px; grid-auto-columns: minmax(92px, 1fr) !important; grid-template-rows: repeat(var(--tr, 1), minmax(28px, 38px)) !important; align-content: center; }
+/* names of knobs and switches read whole (two lines, never "…"); switches grow with their column (to 48 px) */
+.u2c.v3 .u2cols .u2d .n { white-space: normal !important; overflow: hidden; text-overflow: clip !important; text-align: center; overflow-wrap: anywhere; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; max-width: 100%; }
+.u2c.v3.inst .u2cols:not(.fx) > .u2col.tg { grid-template-rows: repeat(var(--tr, 1), minmax(28px, 44px)) !important; grid-auto-columns: minmax(124px, 1fr) !important; max-width: 270px !important; }
+.u2c.v3 .u2cols .u2t { height: auto !important; min-height: 28px; }
+.u2c.v3 .u2cols .u2t > span { min-width: 0; white-space: nowrap !important; overflow: hidden; text-overflow: ellipsis; font-size: 10px !important; letter-spacing: -.01em; }
+/* effect pages: the tiles grow across the page as well (to a maximum), so a page with few controls is not half empty */
+.u2c.v3 .u2cols.fx > .u2col.kn { flex: 1 1 0 !important; grid-auto-columns: minmax(60px, 96px) !important; justify-content: stretch; }
+.u2c.v3 .u2cols.fx > .u2vs { flex: 1 1 48px !important; max-width: 84px !important; }
+.u2c.v3 .u2cols.fx > .u2col.tg { flex: 1 1 0 !important; max-width: 220px; grid-auto-columns: minmax(92px, 1fr) !important; grid-template-rows: repeat(var(--tr, 1), minmax(28px, 44px)) !important; }
+.u2c.v3 .u2cols.fx > .u2col.ls { flex: 1 1 auto !important; max-width: 240px; }
+.u2c.v3 .u2cols.fx > .u2col.kn > .u2d svg { width: clamp(26px, min(100cqw - 12px, 100cqh - 28px), 60px) !important; height: clamp(26px, min(100cqw - 12px, 100cqh - 28px), 60px) !important; }
+.u2c.v3 .u2cols.fx > .u2vs { min-width: 48px !important; }   /* the width the card is planned with (an upright fader was 60 px: the page overflowed) */
+/* the audio track's source card: a fixed-width panel whose tiles fill its height */
+.u2c.v3.au .u2c-p { width: 330px; flex: none; display: flex; flex-direction: column; }
+.u2c.v3.au .u2c-p > .u2c-b, .u2c.v3.au .u2c-g { flex: 1 1 auto; height: 100%; min-height: 0; display: flex; flex-direction: column; }
+.u2cols.u2au { flex: 1 1 auto; height: 100%; display: flex; gap: 6px; align-items: stretch; }
+.u2cols.u2au > .u2col.kn { display: grid; grid-auto-flow: column; grid-template-rows: 1fr; gap: 6px; }
+.u2cols.u2au > .u2col.tg { display: grid; grid-auto-flow: row; grid-template-rows: repeat(2, minmax(28px, 44px)) !important; align-content: center; gap: 6px; }
+.u2cols.u2au > .u2col.tg > .u2t { display: flex; align-items: center; gap: 6px; padding: 0 10px !important; border-radius: 12px; }
+.u2c.v3.au .u2c-p { width: 344px; }
+.u2c.v3.au .u2cols.u2au > .u2col.tg { flex: 0 0 104px !important; max-width: 104px !important; min-width: 0 !important; grid-auto-columns: 104px !important; }
+.u2c.v3.au .u2cols.u2au > .u2st { flex: 0 0 84px !important; max-width: 84px !important; min-width: 0 !important; }
+.u2c.v3.au .u2cols.u2au > .u2col.kn { flex: 1 1 0 !important; min-width: 0 !important; grid-auto-columns: 1fr !important; }
+
+
+
+/* module screens keep the dark palette in every theme (text, tracks and controls drawn on them read as on a dark screen) */
+.u2c.v3 .u2s { --text: #e8e8ec; --dim: #9b9ca4; --lv-ink: #e4e4e6; --lv-dim: #a0a0a6; --lv-trk: #5f5f66; --lv-ctl: #2a2b30; --lv-well: #141519; color: #e8e8ec; }

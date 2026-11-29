@@ -190,20 +190,21 @@ async function dropSample(full, i, info) {
 }
 
 function tabInstr() {
-  const t = P.tr(state.sel.track), out = [head('Track baru', 'track'),
-    newTrackRow('Track synth (MIDI)', 'midi'), newTrackRow('Track drum (step sequencer)', 'drum'),
-    newTrackRow('Track audio', 'audio', () => { tab = 'file'; render(); toast('Pilih atau seret sample dari tab Sample.'); }),
-    head('Instrumen', 'instr'), h('div', { class: 'hint' }, 'Ketuk = pasang ke track terpilih (atau track baru). Seret ke track di arrangement. \u25B6 = dengar dulu.')];
+  // the instruments first (what the tab is for), then the new-track rows, the how-to last: the first screen shows instruments
+  const t = P.tr(state.sel.track), out = [head('Instrumen', 'instr')];
   for (const k of INST_LIST) out.push(withAud(row(INSTRUMENTS[k].name, () => tapInst(k), t && t.kind === 'midi' && t.inst && t.inst.type === k ? 'terpasang' : '', '', null, dInst(k)), instAud('i' + k, k, null, '')));
+  out.push(head('Track baru', 'track'), newTrackRow('Track synth (MIDI)', 'midi'), newTrackRow('Track drum (step sequencer)', 'drum'),
+    newTrackRow('Track audio', 'audio', () => { tab = 'file'; render(); toast('Pilih atau seret sample dari tab Sample.'); }),
+    h('div', { class: 'hint' }, 'Ketuk = pasang ke track terpilih (atau track baru). Seret ke track di arrangement. \u25B6 = dengar dulu.'));
   return out;
 }
 function tabFx() {
   const out = [];
-  out.push(h('div', { class: 'hint' }, 'Ketuk = tambah ke track terpilih. Seret ke track atau Master di arrangement. \u25B6 = dengar dulu.'));
   for (const [g, label, ks] of FX_GROUPS) {
     out.push(head(label, g));
     for (const k of ks) if (DEVICES[k]) out.push(withAud(row(DEVICES[k].name, () => tapFx(k), DEVICES[k].flm != null ? 'FLM DSP' : '', '', null, dFx(k)), fxAud([{ type: k }])));   // FLM modules carry a tag: several share a Live device's name
   }
+  out.push(h('div', { class: 'hint' }, 'Ketuk = tambah ke track terpilih. Seret ke track atau Master di arrangement. \u25B6 = dengar dulu.'));   // the how-to after the effects
   return out;
 }
 function userPresets(dir) {

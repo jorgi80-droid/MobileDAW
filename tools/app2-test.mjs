@@ -153,6 +153,7 @@ ok(mods.fx.every(([k, , flm]) => flm || k === 16) && mods.fx.some(([k]) => k ===
     const scr = document.querySelector('.dev-scroll > .card.u2c.inst .u2s.haskb');   // a short rack shows the display: the keyboard is one tap away
     if (scr && scr.classList.contains('kbhide') && !scr.classList.contains('kbshow')) scr.querySelector('.u2kb-tg').click();
     const key = document.querySelector('.dev-scroll > .card.u2c.inst .u2kb .wk'); if (!key || !key.offsetWidth) return 'no keyboard';
+    key.closest('.card').scrollIntoView({ inline: 'start', block: 'nearest' }); await new Promise((r) => setTimeout(r, 200));   // the rack may be scrolled to another card
     const seen = []; const orig = P.noteEvent; const b = key.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height - 4 }; });
   if (typeof k === 'string') ok(false, k); else { await page.mouse.move(k.x, k.y); await page.mouse.down(); await page.waitForTimeout(120);
     const lit = await page.evaluate(() => !!document.querySelector('.u2kb .wk.on')); await page.mouse.up(); await page.waitForTimeout(80);
@@ -197,6 +198,38 @@ ok(ls.one && ls.one.mark === 1 && !('ui2Wide' in ls.one) && ls.two && 'ui2Wide' 
       out.push({ st, len: o.length, dip: +dip.toFixed(1), on: Math.round(20 * Math.log10(gz(o, 24000, 9600, 196 * 2 ** (st / 12)) / gz(o, 24000, 9600, 196))) }); }
     return { out, both: A.processBuffers(x, x, { pitch: 3, ratio: 1.5, mode: 'beats' }).l.length, N }; });
   ok(r.out.every((q) => q.len === r.N && q.dip < 1.5 && q.on > 30) && r.both === r.N * 1.5, `pitched audio stays continuous (Honeydew resample + WSOLA): ${JSON.stringify(r.out)}, ratio 1.5 + 3 st -> ${r.both} frames`); }
+// UI audit at phone size: the clip editor's floating tools have their own rail (no step / note under them), the mixer's pan row stays inside
+// its strip, the drum card shows the chosen pad's sample (not an empty line) and its five pad controls as knobs in one row
+{ await page.setViewportSize({ width: 913, height: 415 }); await page.waitForTimeout(300);
+  await page.evaluate(async () => { const P = await import('./js/project.js'); P.newProject(false); P.addTrack('drum'); const i = P.state.tracks.length - 1, c = P.addClip(i, 0, P.BAR); c.notes.push({ t: 0, d: 240, p: 36, v: 0.9 }); P.touchClips(i);
+    P.addTrack('midi'); const j = P.state.tracks.length - 1, d = P.addClip(j, 0, P.BAR); d.notes.push({ t: 0, d: 480, p: 60, v: 0.8 }); P.touchClips(j); P.emit('all'); for (const m of document.querySelectorAll('.menu, #layer .scrim')) m.remove(); });
+  await page.waitForTimeout(400);
+  const ed = await page.evaluate(async () => { const P = await import('./js/project.js'), TL = await import('./js/timeline.js'); const i = P.state.tracks.findIndex((t) => t.kind === 'drum'); P.selectClip(i, P.state.tracks[i].clips[0].id); TL.openEditor(); await new Promise((q) => setTimeout(q, 600));
+    const r = document.querySelector('#view-arr.edfull .ed-root'), f = document.querySelector('#edf2'); const a = r && r.getBoundingClientRect(), b = f && f.getBoundingClientRect(); const out = { edR: a && Math.round(a.right), fabL: b && Math.round(b.left) };
+    const x = document.querySelector('#btn-edclose'); if (x) x.click(); await new Promise((q) => setTimeout(q, 400)); return out; });
+  ok(ed.edR && ed.fabL && ed.edR <= ed.fabL, `clip editor: its tools sit on their own rail, nothing of the grid under them (grid ends ${ed.edR}, tools start ${ed.fabL})`);
+  const mx = await page.evaluate(async () => { [...document.querySelectorAll('#bar2 button')].find((b) => b.getAttribute('aria-label') === 'MIXER').click(); await new Promise((q) => setTimeout(q, 500));
+    const rows = [...document.querySelectorAll('#mix2 .m2-strip')].map((s) => { const r = s.querySelector('.m2-panrow'), v = s.querySelector('.m2-pv'); return r && v ? v.getBoundingClientRect().right - s.getBoundingClientRect().right : -99; });
+    [...document.querySelectorAll('#bar2 button')].find((b) => b.getAttribute('aria-label') === 'MIXER').click(); await new Promise((q) => setTimeout(q, 300)); return rows; });
+  ok(mx.length && mx.every((d) => d <= 0), `mixer: the pan value stays inside its strip (${mx.map((d) => Math.round(d)).join(', ')} px past the edge)`);
+  const dc = await page.evaluate(async () => { const P = await import('./js/project.js'); P.selectTrack(P.state.tracks.findIndex((t) => t.kind === 'drum')); [...document.querySelectorAll('#bar2 button')].find((b) => b.getAttribute('aria-label') === 'RACK').click(); await new Promise((q) => setTimeout(q, 900));
+    const card = document.querySelector('.u2c.v3.drum'), scr = card && card.querySelector('.u2padscr'), ctl = card && card.querySelector('.u2padctl'), kn = ctl ? [...ctl.children].filter((e) => !e.classList.contains('u2padhead')) : [];
+    const tops = new Set(kn.map((e) => Math.round(e.getBoundingClientRect().top))); const info = scr && scr.querySelector('.u2padinfo').textContent;
+    [...document.querySelectorAll('#bar2 button')].find((b) => b.getAttribute('aria-label') === 'RACK').click(); return { scr: !!scr, info, n: kn.length, rows: tops.size }; });
+  ok(dc.scr && /bawaan|ms|s\b|dimuat/.test(dc.info || '') && dc.n >= 4 && dc.rows === 1, `drum card: the display describes the chosen pad (${dc.info}), its ${dc.n} controls in ${dc.rows} row`);
+  await page.setViewportSize({ width: 1150, height: 540 }); await page.waitForTimeout(300); }
+// dense module cards: an effect shows Mix / Gain in a column on every page (no "Keluaran" page of two knobs), small neighbouring pages share
+// one page, nothing sticks out of a card; the audio track's card shows its clip and the clip's controls
+{ await page.setViewportSize({ width: 913, height: 415 }); await page.waitForTimeout(300);
+  const r = await page.evaluate(async () => { const P = await import('./js/project.js'), D = await import('./js/defs.js'); P.newProject(false);
+    P.addTrack('audio'); const i = P.state.tracks.length - 1; P.addDevice(i, 132); P.emit('all'); for (const m of document.querySelectorAll('.menu, #layer .scrim')) m.remove();
+    P.selectTrack(i); const rk = [...document.querySelectorAll('#bar2 button')].find((b) => b.getAttribute('aria-label') === 'RACK'); rk.click(); await new Promise((q) => setTimeout(q, 900));
+    const fx = document.querySelector('.dev-scroll > .card.u2c.v3:not(.au):not(.addcard)'), tabs = fx ? [...fx.querySelectorAll('.u2c-tabs > *')].map((x) => x.textContent) : [], out = fx && fx.querySelector('.u2col.out'), cl = fx && fx.querySelector('.u2cols');
+    const au = document.querySelector('.dev-scroll > .card.u2c.v3.au'), res = { tabs, out: out ? out.querySelectorAll('.u2d').length : 0, ovf: cl ? cl.scrollWidth - cl.parentElement.clientWidth : -1, au: !!au, auCtl: au ? au.querySelectorAll('.u2d, .u2st, .u2t').length : 0, auInfo: au ? au.querySelector('.u2padinfo').textContent : '' };
+    rk.click(); return res; });
+  ok(r.out === 2 && !r.tabs.some((x) => /Keluaran/.test(x)) && r.ovf <= 2, `effect card: Mix / Gain on every page (${r.out} knobs), pages ${r.tabs.join(' | ')}, nothing sticks out (${r.ovf} px)`);
+  ok(r.au && r.auCtl >= 5 && /klip|Klip|s\b/.test(r.auInfo), `audio track card: the clip's screen (${r.auInfo}) and ${r.auCtl} clip controls`);
+  await page.setViewportSize({ width: 1150, height: 540 }); await page.waitForTimeout(400); }
 // stem export: one file per track with audio, none for an automation lane (its stem was silence); the ZIP is offered for download
 { await page.evaluate(async () => { const P = await import('./js/project.js'); P.newProject(false);
     for (const n of ['Lead', 'Bass']) { P.addTrack('midi'); const i = P.state.tracks.length - 1; P.renameTrack(i, n); const c = P.addClip(i, 0, P.BAR); c.notes.push({ t: 0, d: 480, p: 48, v: 0.8 }); P.touchClips(i); }

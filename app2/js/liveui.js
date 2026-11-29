@@ -103,7 +103,9 @@ export function lvTabs(tabs, cur, onSel, o = {}) {
 const tokC = new Map();
 if (typeof window !== 'undefined') window.addEventListener('themechange', () => tokC.clear());
 const tok = (k, d) => { let v = tokC.get(k); if (v === undefined) { try { v = (getComputedStyle(document.documentElement).getPropertyValue(k) || '').trim() || d; } catch (_) { v = d; } tokC.set(k, v); } return v; };
-export const DISPC = { get bg() { return tok('--bg', '#282828'); }, get grid() { return tok('--raise', '#3a3a3e'); }, get grid2() { return tok('--raise2', '#4a4a4f'); }, get ink() { return tok('--dim', '#9a9aa2'); },
+// the display itself is always dark (an Ableton device screen, in every theme: the light themes drew a pale grey screen the light curves vanished on);
+// what is drawn on it takes the theme's accent (Material You)
+export const DISPC = { bg: '#141519', grid: 'rgba(255, 255, 255, .09)', grid2: 'rgba(255, 255, 255, .16)', ink: '#9b9ca4',
   get or() { return tok('--accent', '#fdb443'); }, orD: '#7f67be', get bl() { return tok('--accent', '#62cffa'); }, sel: '#4a4458', selD: '#332d41' };
 export function lvDisp(w, hh, draw, o = {}) {
   const c = document.createElement('canvas'), d = Math.min(3, window.devicePixelRatio || 1);

@@ -17,6 +17,7 @@ import { kitView, instKitView } from '../fxkit.js';
 import { liveLayer, modeFor } from './liveview.js';
 import { tabView, envScreen } from './tabview.js';
 import { tone } from '../theme.js';
+import { eng } from '../engine.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const tabMem = new Map();                        // the open tab per card (device id / instrument track id), kept across re-renders
@@ -278,14 +279,41 @@ function fxGroups(def) {
 const tidy = (n, pf) => { let s = String(n); if (pf && s.startsWith(pf + ' ')) s = s.slice(pf.length + 1); s = s.trim(); return /^[A-Z0-9 .\-/]+$/.test(s) && s.length > 3 ? s[0] + s.slice(1).toLowerCase() : s; };
 
 // a card body with tabs (more than one section) and a grid of controls
-function body(key, groups, mk, every, bigTabs, onTab) {
+// Width a tab's columns take (the same sums as fitNow's wOf below), for a panel `hh` px tall.
+function colsWidth(keys, mk, hh) {
+  const fx = mk.cols === 'fx', tr = Math.max(1, Math.floor((hh + 5) / 33)), G = 6;
+  const knRows = (n) => Math.max(1, Math.min(fx ? (n >= 3 ? 3 : 1) : n >= (hh >= 130 ? 4 : 6) ? 2 : 1, Math.floor(hh / (fx ? 60 : 64))));
+  const c = { tg: 0, st: 0, ls: 0, kn: 0, vs: 0 }; let lsW = 0;
+  for (const k of keys) { const q = kindOf(mk.def(k), mk.cols); c[q.k]++; if (q.k === 'ls') lsW = Math.max(lsW, q.w); }
+  return [c.tg ? Math.ceil(c.tg / tr) * (fx ? 97 : 130) : 0, c.st * (76 + G), lsW ? lsW + G : 0, c.kn ? Math.ceil(c.kn / knRows(c.kn)) * ((fx ? 60 : 64) + G) : 0, c.vs * ((fx ? 48 : 50) + G), mk.out ? OUT_W + G : 0].reduce((a, x) => a + x, 0);
+}
+// A card is as wide as its widest tab (it never jumps between tabs), so a tab with two or three controls (Output: Mix + Gain, Sync, Key...)
+// left most of the panel empty. Neighbouring tabs share one page while they fit that width ("Pre-Delay · Output"): fewer, full pages,
+// every control still there. Each control keeps its own group's prefix / options; the page's displays follow its first group.
+const PACK_HH = 190, OUT_W = 58;
+const cardCap = () => Math.max(300, Math.round(typeof window !== 'undefined' ? window.innerWidth : 900) - 330);   // OUT_W: the Mix / Gain column of an effect   // the panel height the packing plans for (a phone held sideways); a shorter panel scrolls the page inside the card
+function packTabs(groups, mk) {
+  if (!mk.cols || groups.length < 2) return groups;
+  const HH = PACK_HH, ws = groups.map((g) => colsWidth(g[1], mk, HH)), cap = cardCap();
+  const W = Math.min(cap, Math.max(mk.cols === 'fx' ? 0 : 340, ...ws));
+  const out = [];
+  groups.forEach((g, gi) => {
+    const meta = new Map(g[1].map((k) => [k, [g[2], g[3]]])), last = out[out.length - 1];
+    if (last) { const keys = [...last[1], ...g[1].filter((k) => !last[4].has(k))];
+      if (colsWidth(keys, mk, HH) <= W) { last[0] += ' \u00b7 ' + g[0]; last[1] = keys; for (const [k, m] of meta) if (!last[4].has(k)) last[4].set(k, m); return; } }
+    out.push([g[0], g[1].slice(), g[2], g[3], meta, gi]);
+  });
+  return out;
+}
+function body(key, groups0, mk, every, bigTabs, onTab0) {
+  const groups = packTabs(groups0, mk), onTab = onTab0 && ((gi) => onTab0(groups[gi] && groups[gi][5] != null ? groups[gi][5] : gi));   // the displays know the tabs as they were
   const box = h('div', { class: 'u2c-b' }), tabs = h('div', { class: 'u2c-tabs', role: 'tablist' }), grid = h('div', { class: 'u2c-g' });
   let live = [], shownOnce = false;
   const show = (gi) => {
     tabMem.set(key, gi); const g = groups[gi]; live = []; if (onTab) onTab(gi);
     [...tabs.children].forEach((b, j) => { b.classList.toggle('on', j === gi); b.setAttribute('aria-selected', String(j === gi)); });
     const parts = [];
-    const ctl = g[1].map((k) => { const c = mk(k, g[2], g[3] || {}); live.push(c); return { k, c }; });
+    const ctl = g[1].map((k) => { const m = g[4] && g[4].get(k), c = mk(k, m ? m[0] : g[2], (m ? m[1] : g[3]) || {}); live.push(c); return { k, c }; });
     const env = null;   // v3 cards draw the envelope on their screen (fxdisp.js), not again among the controls
     // order: lists and switches first (full-width rows), then the dials
     const rows = ctl.filter(({ c }) => !c.classList.contains('u2d') && !c.classList.contains('u2sl') && !c.classList.contains('u2vs')).map(({ c }) => c), dials = ctl.filter(({ c }) => c.classList.contains('u2d')).map(({ c }) => c), sliders = ctl.filter(({ c }) => c.classList.contains('u2sl')).map(({ c }) => c);
@@ -295,7 +323,8 @@ function body(key, groups, mk, every, bigTabs, onTab) {
       const of = (c) => ctl.filter((x) => x.c.classList.contains(c)).map((x) => x.c), tg = of('u2t'), st = of('u2st'), kn = of('u2d'), vs = of('u2vs');
       const rest = ctl.map((x) => x.c).filter((c) => !tg.includes(c) && !st.includes(c) && !kn.includes(c) && !vs.includes(c));
       const ls = mk.cols === 'fx' && rest.length ? [h('div', { class: 'u2col ls' }, ...rest)] : rest;   // an effect's lists: one column of fields
-      parts.push(h('div', { class: 'u2cols' + (mk.cols === 'fx' ? ' fx' : '') }, tg.length ? h('div', { class: 'u2col tg' }, ...tg) : null, ...st, ...ls, kn.length ? h('div', { class: 'u2col kn' }, ...kn) : null, ...vs));
+      const out = mk.out ? h('div', { class: 'u2col out' }, ...mk.out.map((k) => { const c = mk(k, '', {}); live.push(c); return c; })) : null;
+      parts.push(h('div', { class: 'u2cols' + (mk.cols === 'fx' ? ' fx' : '') }, tg.length ? h('div', { class: 'u2col tg' }, ...tg) : null, ...st, ...ls, kn.length ? h('div', { class: 'u2col kn' }, ...kn) : null, ...vs, out));
     } else if (env || rows.length || dials.length || sliders.length) parts.push(h('div', { class: 'u2c-dials' }, ...(env ? [env] : []), ...rows, ...dials, ...sliders));
     grid.replaceChildren(...parts); fit();
     const dl = grid.firstElementChild; if (dl && shownOnce) { dl.classList.remove('swap'); void dl.offsetWidth; dl.classList.add('swap'); } shownOnce = true;
@@ -318,10 +347,10 @@ function body(key, groups, mk, every, bigTabs, onTab) {
         const tr = Math.max(1, Math.floor((hh + 5) / 33)), G = 6;
         const wOf = (keys) => { const c = { tg: 0, st: 0, ls: 0, kn: 0, vs: 0 }; let lsW = 0;
           for (const k of keys) { const q = kindOf(mk.def(k), mk.cols); c[q.k]++; if (q.k === 'ls') lsW = Math.max(lsW, q.w); }
-          const cols = [c.tg ? Math.ceil(c.tg / tr) * 97 : 0, c.st * (76 + G), lsW ? lsW + G : 0, c.kn ? Math.ceil(c.kn / knRows(c.kn)) * ((fx ? 60 : 64) + G) : 0, c.vs * ((fx ? 48 : 50) + G)];
+          const cols = [c.tg ? Math.ceil(c.tg / tr) * (fx ? 97 : 130) : 0, c.st * (76 + G), lsW ? lsW + G : 0, c.kn ? Math.ceil(c.kn / knRows(c.kn)) * ((fx ? 60 : 64) + G) : 0, c.vs * ((fx ? 48 : 50) + G), mk.out ? OUT_W + G : 0];
           return cols.reduce((a, b) => a + b, 0); };
         // capped at the screen less the card's display and a peek of the next card: a tab wider than that scrolls inside the card, the card itself stays put
-        const cap = Math.max(300, Math.round(window.innerWidth) - 330), wv = Math.min(cap, Math.max(fx ? 0 : 340, ...groups.map((gr) => wOf(gr[1]))));
+        const cap = cardCap(), wv = Math.min(cap, Math.max(fx ? 0 : 340, ...groups.map((gr) => wOf(gr[1]))));
         const want = wv + 'px', host = cl.parentElement;
         if (host && host.style.width !== want) { host.style.width = want; host.style.maxWidth = want; }
         if (cl.style.minWidth !== '100%') cl.style.minWidth = '100%';
@@ -331,7 +360,7 @@ function body(key, groups, mk, every, bigTabs, onTab) {
         if (host) host.classList.toggle('ovf', cl.scrollWidth > host.clientWidth + 2 && host.scrollLeft + host.clientWidth < cl.scrollWidth - 2);   // more to the right: a fade says so
       }
       if (tg) { const n = tg.children.length, r = Math.max(1, Math.min(n, Math.floor((hh + 5) / 33))), c = Math.ceil(n / r);
-        if (tg.style.getPropertyValue('--tr') !== String(r)) tg.style.setProperty('--tr', String(r)); tg.style.flexGrow = "0"; tg.style.minWidth = (c * 92 + (c - 1) * 5) + 'px'; }
+        if (tg.style.getPropertyValue('--tr') !== String(r)) tg.style.setProperty('--tr', String(r)); tg.style.flexGrow = "0"; tg.style.minWidth = (c * (fx ? 92 : 124) + (c - 1) * 5) + 'px'; }
       return;
     }
     const bottom = Math.min(card.getBoundingClientRect().bottom, sc.getBoundingClientRect().bottom) - 8, dl0 = grid.querySelector('.u2c-dials'), hh = bottom - (dl0 || grid).getBoundingClientRect().top;
@@ -451,16 +480,18 @@ export function fxCard(i, d, di, n, api) {
   const cat = catOf(d.type);
   const head = header(cat[2], name, cat[0], powerSwitch(!off, () => P.toggleBypass(i, di), off ? 'Nyalakan ' + def.name : 'Matikan ' + def.name), moreBtn(items));
   const groups = fxGroups(def);
-  if (!NO_WET_FX.has(d.type)) groups.push(['Keluaran', ['mix', 'gain'], '']);
+
   const get = (k) => (k === 'mix' || k === 'gain' ? P.wetOf(d)[k] : (d.params[k] ?? def.params[k].def));
   const pdef = (k) => (k === 'mix' || k === 'gain' ? WET_PARAMS[k] : def.params[k]);
   const mk = (k, pf, names) => {
     const p = pdef(k), wet = k === 'mix' || k === 'gain';
     const set = wet ? (v) => P.setDeviceWet(i, di, k, v) : (v) => P.setDeviceParam(i, di, k, v);
     const auto = wet && k === 'gain' ? null : (rect) => offerAutomation(rect, { kind: 4, strip: P.stripOf(i), devId: d.id, param: wet ? MIX_P : k, def: p }, `${api.stripName(i)} • ${def.name} ${p.n}`);
-    return control(p, wet ? p.n : tidy(names[k] || p.n, pf), () => get(k), set, auto, 'fx');
+    if (wet) return dial(p, p.n, () => get(k), set, auto);   // the module's output (Mix / Gain): two knobs in the column every page shows
+    return control(p, tidy(names[k] || p.n, pf), () => get(k), set, auto, 'fx');
   };
-  mk.get = get; mk.def = pdef; mk.cols = 'fx';   // compact columns, like an instrument's panel
+  mk.get = get; mk.def = pdef; mk.cols = 'fx';
+  if (!NO_WET_FX.has(d.type)) mk.out = ['mix', 'gain'];   // Mix / Gain on every page, at its right edge (was a tab of its own: two knobs on an empty page)   // compact columns, like an instrument's panel
   const kids = [];
   if (d.type === 16) kids.push(h('div', { class: 'u2c-cta' }, h('p', {}, 'Meter, spektrum, osiloskop dan stereo di satu jendela.'), h('button', { class: 'u2btn fill', onclick: () => api.openWindow() }, 'Buka MiniMeters')));
   // the module's own display (real formulas, real parameters) when it has one, else the card's drawn graphic
@@ -472,7 +503,7 @@ export function fxCard(i, d, di, n, api) {
   const tv = hero && groups.length > 1 && d.type !== 16 ? tabView(groups, mk, fam, api.every) : null;   // a tab about something else draws its own values
   if (tv) { hero.append(tv); hero.classList.add('haslive'); }
   const onTab = (gi) => { if (tv) tv.setTab(gi); if (live) live.setMode(modeFor(groups[gi] && groups[gi][0], fam)); };
-  if (groups.length) kids.push(body('d' + d.id, groups, mk, api.every, false, (live || tv) ? onTab : null));
+  if (groups.length || mk.out) kids.push(body('d' + d.id, groups.length ? groups : [['', []]], mk, api.every, false, (live || tv) ? onTab : null));   // an effect with no controls of its own still shows its Mix / Gain
   else kids.push(h('div', { class: 'u2c-empty' }, 'Modul ini tidak punya parameter.'));
   return cardV3('fx' + (off ? ' off' : ''), cat[1], head, hero, null, kids);
 }
@@ -498,7 +529,7 @@ export function instCard(i, t, api) {
   if (t.inst.missing) { const x = t.inst.missing; kids.push(h('div', { class: 'u2c-warn' }, (x.name || 'Instrumen') + ': ' + (x.sample ? 'sample ' + x.sample.split('/').pop() : 'program') + ' tidak tersedia')); }
   if (t.kind === 'drum') {   // the drum kit: its pads and the chosen pad's sound
     kids.push(drumBody(i, t, api));
-    return cardV3('inst drum', (t.color ? tone(t.color) : 'var(--accent)'), head, fxDisplay({ def, d: null, family: 'inst', strip: i, every: api.every, get: () => 0 }), foot, kids);
+    return cardV3('inst drum', (t.color ? tone(t.color) : 'var(--accent)'), head, padScreen(i, t, api), foot, kids);
   }
   const groups = instGroups(def, t.inst.type);
   const get = (k) => t.inst.params[k] ?? def.params[k].def;
@@ -539,6 +570,44 @@ const PADK = {
   start: { n: 'Start', min: 0, max: 0.95, def: 0, unit: '%' }, end: { n: 'End', min: 0.05, max: 1, def: 1, unit: '%' },
 };
 const padSel = new Map();
+// the drum card's display: the chosen pad's sample as it is (its waveform from the decoded buffer), the part Start..End plays lit, the
+// rest dimmed; name, length, pitch and gain under it. A pad without a file (a built-in sound) says so. Redrawn when the pad, its sample or
+// its Start / End change.
+function padScreen(i, t, api) {
+  const cv = h('canvas', { class: 'u2padwave' }), info = h('div', { class: 'u2padinfo' }), el = h('div', { class: 'u2padscr' }, cv, info);
+  let sig = '', peaks = null, peaksOf = '';
+  const draw = () => {
+    const pads = P.padsOf(i), q = pads[Math.min(padSel.get(t.id) || 0, Math.max(0, pads.length - 1))];
+    const smp = q && q.sample && P.state.samples[q.sample.path], buf = smp && smp.id != null && eng.sampleBuffers ? eng.sampleBuffers(smp.id) : null;
+    if (!q) info.textContent = 'Belum ada pad';
+    else if (!(buf && buf.l && buf.l.length > 1)) info.textContent = (q.name || 'Pad') + (q.sample ? ' · sample belum dimuat' : ' · bunyi bawaan (tanpa sample)');   // the text needs no canvas
+    const W = Math.round(cv.clientWidth), H = Math.round(cv.clientHeight); if (!W || !H) return;
+    const s = [W, H, q && q.name, q && q.sample && q.sample.path, buf ? buf.l.length : 0, q && q.start, q && q.end, q && q.pit, q && q.gain, q && q.rev].join('|');
+    if (s === sig) return; sig = s;
+    const dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr;
+    const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    const col = getComputedStyle(el).getPropertyValue('--cc').trim() || '#e8e8ec', mid = H / 2;
+    g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(0, Math.round(mid), W, 1);
+    if (!q) return;
+    if (buf && buf.l && buf.l.length > 1) {
+      const key = q.sample.path + '|' + buf.l.length + '|' + W;
+      if (peaksOf !== key) {   // min / max of each pixel column, both channels
+        const L = buf.l, R = buf.r || buf.l, n = L.length, per = n / W; peaks = new Float32Array(W * 2);
+        for (let x = 0; x < W; x++) { let lo = 0, hi = 0; const a = Math.floor(x * per), b = Math.min(n, Math.max(a + 1, Math.floor((x + 1) * per))), st = Math.max(1, Math.floor((b - a) / 256));
+          for (let k = a; k < b; k += st) { const v = 0.5 * (L[k] + R[k]); if (v < lo) lo = v; if (v > hi) hi = v; } peaks[2 * x] = lo; peaks[2 * x + 1] = hi; }
+        peaksOf = key;
+      }
+      const x0 = Math.round((q.start || 0) * W), x1 = Math.round((q.end ?? 1) * W);
+      for (let x = 0; x < W; x++) { const on = x >= x0 && x <= x1, lo = peaks[2 * x], hi = peaks[2 * x + 1];
+        g.fillStyle = on ? col : 'rgba(255,255,255,.18)'; g.fillRect(x, mid - hi * mid * 0.92, 1, Math.max(1, (hi - lo) * mid * 0.92)); }
+      g.fillStyle = 'rgba(255,255,255,.55)'; if (x0 > 0) g.fillRect(x0, 0, 1, H); if (x1 < W) g.fillRect(x1, 0, 1, H);
+      const sec = buf.l.length / ((smp && smp.rate) || (eng.info && eng.info().sampleRate) || 48000);
+      info.textContent = `${q.name || 'Pad'} · ${sec < 1 ? Math.round(sec * 1000) + ' ms' : sec.toFixed(2).replace('.', ',') + ' s'}${q.pit ? ' · ' + (q.pit > 0 ? '+' : '') + q.pit + ' st' : ''}${q.gain ? ' · ' + (q.gain > 0 ? '+' : '') + (+q.gain).toFixed(1).replace('.', ',') + ' dB' : ''}`;
+    }
+  };
+  api.every(200, draw); requestAnimationFrame(draw);
+  return el;
+}
 function drumBody(i, t, api) {
   const pads = P.padsOf(i), key = t.id;
   let sel = Math.min(padSel.get(key) || 0, Math.max(0, pads.length - 1));
@@ -547,7 +616,7 @@ function drumBody(i, t, api) {
     [...grid.children].forEach((b, k) => b.classList.toggle('on', k === sel));
     const q = pads[sel]; live.length = 0; if (!q) { ctl.replaceChildren(); return; }
     const fields = q.sample ? ['gain', 'pan', 'pit', 'start', 'end'] : ['gain', 'pan', 'pit', 'dec'];
-    const kn = fields.map((f) => { const c = control(PADK[f], PADK[f].n, () => (pads[sel] ? pads[sel][f] ?? PADK[f].def : PADK[f].def), (v) => P.setPad(i, sel, f, v)); live.push(c); return c; });
+    const kn = fields.map((f) => { const c = dial(PADK[f], PADK[f].n, () => (pads[sel] ? pads[sel][f] ?? PADK[f].def : PADK[f].def), (v) => P.setPad(i, sel, f, v)); live.push(c); return c; });
     const tg = (f, label) => { const b = h('button', { class: 'u2padb' + (q[f] ? ' on' : ''), onclick: (e) => { e.stopPropagation(); P.setPad(i, sel, f, !pads[sel][f]); b.classList.toggle('on', !!pads[sel][f]); grid.children[sel].classList.toggle(f, !!pads[sel][f]); } }, label); return b; };
     const smp = h('button', { class: 'u2padb wide', onclick: async (e) => { e.stopPropagation(); const DP = await import('../drumpad.js'); DP.pickPadSample(i, sel, () => P.emit('devices')); } }, q.sample ? (q.sample.name || 'Sample').replace(/\.[^.]+$/, '') : 'Pilih sample\u2026');
     ctl.replaceChildren(h('div', { class: 'u2padhead' }, h('b', {}, q.name || 'Pad ' + (sel + 1)), h('div', { class: 'u2padbs' }, tg('mute', 'M'), tg('solo', 'S')), smp), ...kn);
@@ -565,8 +634,53 @@ function drumBody(i, t, api) {
   return h('div', { class: 'u2c-b u2drum' }, grid, ctl);
 }
 
-// ---- audio track: the source card
-export function audioCard() {
-  return h('div', { class: 'card u2c src' }, h('div', { class: 'u2c-h' }, h('i', { class: 'u2c-ic au', 'aria-hidden': 'true' }), h('div', { class: 'u2c-name' }, h('span', {}, 'Audio'))),
-    h('div', { class: 'u2c-empty' }, 'Klip audio diputar, lalu lewat efek di sebelah kanan.'));
+// ---- audio track: the source card, like an instrument's (Ableton's Clip view × Material You): its screen shows the clip it works on (the
+// selected clip of this track, else the first) as it is - waveform, name, length, gain, pitch -, its panel the clip's Gain / Pan knobs,
+// Transpose (rendered the Honeydew way), Reverse and the editor. A track without clips says how to add one.
+const AU_IC = SV('<path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 7v10M21 12h0"/>');
+let auLast = 0;
+export function audioCard(i, api) {
+  const t = P.state.tracks[i]; if (!t) return h('div');
+  const clipOf = () => { const s = P.state.sel; const c = s.track === i && s.clip != null ? t.clips.find((x) => x.id === s.clip) : null; return c || t.clips.find((x) => x.sample) || null; };
+  const undo = () => { if (Date.now() - auLast > 900) import('../history.js').then((H) => H.checkpoint && H.checkpoint()); auLast = Date.now(); };
+  const touch = () => { P.touchClips(i); P.emit('clips'); };
+  const items = () => [{ label: 'Edit klip…', dim: !clipOf(), fn: () => openEd() }, { label: 'Tambah sample…', fn: () => api.addSample && api.addSample() }];
+  const openEd = async () => { const c = clipOf(); if (!c) return; P.selectClip(i, c.id); (await import('../timeline.js')).openEditor(); };
+  const head = header(AU_IC, h('div', { class: 'u2c-name' }, h('span', {}, 'Audio')), t.name, moreBtn(items));
+  // the screen: the clip's waveform
+  const cv = h('canvas', { class: 'u2padwave' }), info = h('div', { class: 'u2padinfo' }), scr = h('div', { class: 'u2padscr' }, cv, info);
+  let sig = '', peaks = null, pk = '';
+  const draw = () => {
+    const c = clipOf(); const smp = c && c.sample && P.state.samples[c.sample.path], buf = smp && smp.id != null && eng.sampleBuffers ? eng.sampleBuffers(smp.id) : null;
+    const w = (c && c.warp) || {}, db = c ? (c.gain > 0.004 ? 20 * Math.log10(c.gain) : -48) : 0, st = Math.round(w.pitch || 0);
+    info.textContent = !c ? 'Belum ada klip · seret sample dari Suara ke track ini' : `${(c.name || (c.sample && c.sample.name) || 'Klip').replace(/\.[^.]+$/, '')}${smp && smp.duration ? ' · ' + smp.duration.toFixed(2).replace('.', ',') + ' s' : ''}${Math.abs(db) > 0.05 ? ' · ' + (db > 0 ? '+' : '') + db.toFixed(1).replace('.', ',') + ' dB' : ''}${st ? ' · ' + (st > 0 ? '+' : '') + st + ' st' : ''}${w.rev ? ' · reverse' : ''}`;
+    const W = Math.round(cv.clientWidth), H = Math.round(cv.clientHeight); if (!W || !H) return;
+    const s2 = [W, H, c && c.id, c && c.sample && c.sample.path, buf ? buf.l.length : 0, c && c.gain, w.rev].join('|'); if (s2 === sig) return; sig = s2;
+    const dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr;
+    const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    const col = getComputedStyle(scr).getPropertyValue('--cc').trim() || '#e8e8ec', mid = H / 2; g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(0, Math.round(mid), W, 1);
+    if (!buf || !buf.l || buf.l.length < 2) return;
+    const key = c.sample.path + '|' + buf.l.length + '|' + W;
+    if (pk !== key) { const L = buf.l, R = buf.r || buf.l, n = L.length, per = n / W; peaks = new Float32Array(W * 2);
+      for (let x = 0; x < W; x++) { let lo = 0, hi = 0; const a = Math.floor(x * per), b = Math.min(n, Math.max(a + 1, Math.floor((x + 1) * per))), stp = Math.max(1, Math.floor((b - a) / 256));
+        for (let k = a; k < b; k += stp) { const v = 0.5 * (L[k] + R[k]); if (v < lo) lo = v; if (v > hi) hi = v; } peaks[2 * x] = lo; peaks[2 * x + 1] = hi; } pk = key; }
+    const gn = Math.min(1.6, Math.max(0.05, c.gain || 1)); g.fillStyle = col;
+    for (let x = 0; x < W; x++) { const xx = w.rev ? W - 1 - x : x, lo = peaks[2 * xx] * gn, hi = peaks[2 * xx + 1] * gn; g.fillRect(x, mid - Math.min(1, hi) * mid * 0.92, 1, Math.max(1, (Math.min(1, hi) - Math.max(-1, lo)) * mid * 0.92)); }
+  };
+  api.every(200, draw); requestAnimationFrame(draw);
+  // the panel: the clip's controls
+  const GAIN = { n: 'Gain', min: -48, max: 18, def: 0, unit: 'dB' }, PAN = { n: 'Pan', min: -1, max: 1, def: 0, fmt: 'pan' };
+  const XP = { n: 'Transpose', min: -12, max: 12, step: 1, def: 0, items: Array.from({ length: 25 }, (_, k) => (k - 12 > 0 ? '+' : '') + (k - 12) + ' st') }, REV = { n: 'Reverse', min: 0, max: 1, step: 1, def: 0, fmt: 'onoff' };
+  const gain = dial(GAIN, 'Gain', () => { const c = clipOf(); return c ? (c.gain > 0.004 ? clamp(20 * Math.log10(c.gain), -48, 18) : -48) : 0; }, (db) => { const c = clipOf(); if (!c) return; undo(); c.gain = db <= -48 ? 0 : Math.pow(10, db / 20); touch(); });
+  const pan = dial(PAN, 'Pan', () => { const c = clipOf(); return c ? c.pan || 0 : 0; }, (v) => { const c = clipOf(); if (!c) return; undo(); if (Math.abs(v) < 0.01) delete c.pan; else c.pan = v; touch(); });
+  const busy = { on: false };
+  const audio = (o, msg) => { const c = clipOf(); if (!c || busy.on) return; busy.on = true; undo(); toast('Memproses audio…', 6000);
+    P.setClipAudio(i, c.id, o).then((r) => { busy.on = false; toast(r && r.error ? r.error : msg, 1600); sig = ''; }); };
+  const xp = stepper(XP, 'Transpose', () => { const c = clipOf(); return c && c.warp ? Math.round(c.warp.pitch || 0) : 0; }, (v) => audio({ pitch: v }, 'Transpose ' + (v > 0 ? '+' : '') + v + ' semitone.'));
+  const rev = toggle(REV, 'Reverse', () => { const c = clipOf(); return c && c.warp && c.warp.rev ? 1 : 0; }, (v) => audio({ rev: !!v }, v ? 'Klip dibalik.' : 'Kembali normal.'));
+  const ed = h('button', { class: 'u2t', onclick: (e) => { e.stopPropagation(); openEd(); } }, h('span', {}, 'Edit klip…'));
+  const live = [gain, pan, xp, rev];
+  api.every(250, () => { for (const c of live) if (c.sync) c.sync(); });
+  const panel = h('div', { class: 'u2c-b' }, h('div', { class: 'u2c-g' }, h('div', { class: 'u2cols u2au' }, h('div', { class: 'u2col tg' }, rev, ed), xp, h('div', { class: 'u2col kn', style: '--kr:1' }, gain, pan))));
+  return cardV3('inst au', t.color ? tone(t.color) : 'var(--accent)', head, scr, [], [panel]);
 }

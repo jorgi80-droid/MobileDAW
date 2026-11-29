@@ -705,7 +705,7 @@ export function render() {
     root.replaceChildren(scroll); return;
   }
   if (i < MASTER && t.inst) put(m3Inst(i, t), 'i' + t.id);
-  else if (i < MASTER) put(C2.audioCard(), 'src');
+  else if (i < MASTER) put(C2.audioCard(i, { every, addSample: () => BR.openBrowser('file') }), 'src');
   t.devices.forEach((d, di) => put(m3Fx(i, d, di, t.devices.length), d.id));
   const full = t.devices.length >= 16;
   const add = h('button', { class: 'card addcard dev-drop b', 'aria-label': 'Tambah efek', onclick: (e) => {
