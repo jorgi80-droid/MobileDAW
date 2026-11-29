@@ -252,11 +252,16 @@ async function runExport({ name, items, sp, o }) {
   if (!hasNative && backend !== 'web') { toast('Ekspor butuh browser dengan AudioWorklet.'); return; }
   const ext = o.fmt === 'mp3' ? 'mp3' : 'wav';
   const msg = h('div', {}, 'Merender\u2026 0%');
-  const overlay = h('div', { class: 'scrim', style: 'background:var(--scrim)' },
-    h('div', { class: 'modal' }, h('h3', {}, 'Mengekspor ' + (o.stems ? name + ' (stem)' : name + '.' + ext)), msg,
-      h('div', { class: 'acts' }, h('button', { class: 'b', onclick: () => { eng.cancelExport(); msg.textContent = 'Membatalkan\u2026'; } }, 'Batal'))));
-  document.getElementById('layer').append(overlay);   // tidak bisa ditutup: edit saat render mengubah hasil
-  window.onExport = (p, label) => { msg.textContent = `${label ? label + ': ' : 'Merender: '}${p}%`; };
+  // one file (the mix): it renders on its own offline engine copied from the project at the start, so the app stays usable - a small
+  // pill with the progress and Batal. Several files (stems): each one copies the project when its turn comes, so the screen is held.
+  const free = items.length === 1;
+  const fill = h('i'), overlay = free
+    ? h('div', { class: 'xpill' }, h('div', { class: 'xp-row' }, h('b', {}, 'Ekspor ' + name + '.' + ext), msg, h('button', { class: 'xp-x', onclick: () => { eng.cancelExport(); msg.textContent = 'Membatalkan\u2026'; } }, 'Batal')), h('div', { class: 'xp-bar' }, fill))
+    : h('div', { class: 'scrim', style: 'background:var(--scrim)' },
+      h('div', { class: 'modal' }, h('h3', {}, 'Mengekspor ' + (o.stems ? name + ' (stem)' : name + '.' + ext)), msg,
+        h('div', { class: 'acts' }, h('button', { class: 'b', onclick: () => { eng.cancelExport(); msg.textContent = 'Membatalkan\u2026'; } }, 'Batal'))));
+  (free ? (document.querySelector('html.ui2 #top2 .t2-c') || document.getElementById('layer')) : document.getElementById('layer')).append(overlay);
+  window.onExport = (p, label) => { msg.textContent = free ? p + '%' : `${label ? label + ': ' : 'Merender: '}${p}%`; fill.style.width = p + '%'; };
   window.onExportDone = (r) => {
     overlay.remove(); window.onExport = null; window.onExportDone = null;
     eng.loop(state.loop.on, state.loop.start, state.loop.end); eng.metro(state.metro); P.seekTo(0);

@@ -1098,7 +1098,12 @@ function closePad() { padSel = -1; syncSide(); invalidate(); }
 const PANEL_KEY = 'mobiledaw2.clipPanel';
 let panelOpen = (() => { try { const x = localStorage.getItem(PANEL_KEY); return x === null ? null : x === '1'; } catch (_) { return null; } })();
 const panelShown = () => (panelOpen === null ? !root || root.clientWidth >= 640 : panelOpen);   // automatic until the user opens / closes it
-if (typeof window !== 'undefined') window.addEventListener('ae-props', () => setPanel(true));   // the audio editor's info chips open the clip's controls
+// the clip's controls panel opened / closed from outside the editor's own toolbar (the audio editor's info chips, MobileDAW 2's ⋯ menu)
+if (typeof window !== 'undefined') window.addEventListener('ae-props', (e) => {
+  if (!root) return; const on = e && e.detail != null ? !!e.detail : !root.classList.contains('props-on');
+  root.classList.toggle('props-on', on); if (on) setPanel(true); else { buildProps(); fit(); }
+});
+export const propsOpen = () => !!root && root.classList.contains('props-on');
 function setPanel(on) { panelOpen = on; try { localStorage.setItem(PANEL_KEY, on ? '1' : '0'); } catch (_) { /* storage unavailable */ } buildProps(); fit(); }
 let numDrag = false;                                           // a number box is being dragged: the panel is not rebuilt under the finger
 function numBox(o) {

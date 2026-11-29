@@ -468,7 +468,9 @@ function buildEdFab() {
   shut.onclick = () => { const b = $('#btn-edclose'); if (b) b.click(); };
   more.onclick = () => {   // every toolbar command of the editor (the toolbar row itself is hidden in MobileDAW 2)
     const r = more.getBoundingClientRect(), items = [...document.querySelectorAll('.ed-tools .b')].filter((b) => b.offsetParent !== null || true).map((b) => ({ label: b.textContent.trim(), check: b.classList.contains('on'), fn: () => b.click() })).filter((x) => x.label && x.label !== 'Lane');
-    menu(items.length ? items : [{ label: 'Tidak ada alat untuk klip ini', dim: true }], r.right - 220, r.bottom + 4);
+    const open = !!document.querySelector('.ed-root.props-on');   // the clip's controls (gain, pan, warp, fades, loop, notes...)
+    items.unshift({ label: open ? 'Tutup kontrol klip' : 'Kontrol klip (gain, pan, warp, fade\u2026)', fn: () => window.dispatchEvent(new CustomEvent('ae-props', { detail: !open })) }, { sep: true });
+    menu(items, r.right - 260, r.bottom + 4);
   };
 }
 function syncEdFab() {

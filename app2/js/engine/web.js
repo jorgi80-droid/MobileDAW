@@ -687,7 +687,7 @@ export function createWebBackend() {
         while (done < total && !st.cancel) {
           const n = Math.min(chunk, total - done), l = new Float32Array(n), r = new Float32Array(n);
           off.e.render(l, r, n); L.push(l); R.push(r); done += n;
-          if (Date.now() - lastYield > 60) { globalThis.onExport && globalThis.onExport(Math.floor(done * 100 / total)); await new Promise((res) => setTimeout(res, 0)); lastYield = Date.now(); }
+          if (Date.now() - lastYield > slice()) { globalThis.onExport && globalThis.onExport(Math.floor(done * 100 / total)); await new Promise((res) => setTimeout(res, 0)); lastYield = Date.now(); }
         }
         if (st.cancel) result = { ok: false, cancelled: true, path, error: '' };
         else {
@@ -705,10 +705,15 @@ export function createWebBackend() {
 
   // ---- ekspor bertahap: render offline (mixdown atau stem) lalu enkode WAV / MP3, hasil tunggal atau ZIP
   // job = { dir, name, format: 'wav'|'mp3', bits, kbps, startTick, endTick, bpm, tailSec, normalize, zip, items: [{ name, kind: 'mix'|'track'|'return', idx }] }
+  // the offline render shares the UI thread: it works in short slices while the person is touching the screen (scroll, zoom, a fader:
+  // ~8 ms then a paint, 60 fps), and in long ones when they are not (the export finishes sooner)
+  let lastInput = 0;
+  if (typeof addEventListener === 'function') for (const ev of ['pointerdown', 'pointermove', 'wheel', 'touchmove', 'keydown']) addEventListener(ev, () => { lastInput = performance.now(); }, { passive: true, capture: true });
+  const slice = () => (performance.now() - lastInput < 1500 ? 8 : 50);
   me.exportJob = (job, replay) => {
     if (st.exporting) return false;
     st.exporting = true; st.cancel = false;
-    const tick = () => new Promise((res) => setTimeout(res, 0));
+    const tick = () => new Promise((res) => (typeof requestAnimationFrame === 'function' && performance.now() - lastInput < 1500 ? requestAnimationFrame(() => setTimeout(res, 0)) : setTimeout(res, 0)));   // while touched: after the next paint
     (async () => {
       let result = { ok: false, cancelled: false, path: '', error: '' };
       const report = (frac, label) => { globalThis.onExport && globalThis.onExport(Math.max(0, Math.min(99, Math.floor(frac * 100))), label); };
@@ -729,7 +734,7 @@ export function createWebBackend() {
             off.e.render(l, r, c);
             for (let i = 0; i < c; i++) { const a = l[i] < 0 ? -l[i] : l[i], b = r[i] < 0 ? -r[i] : r[i]; if (a > peak) peak = a; if (b > peak) peak = b; }
             L.push(l); R.push(r); done += c;
-            if (Date.now() - lastYield > 60) { report(base + span * 0.75 * done / total, label); await tick(); lastYield = Date.now(); }
+            if (Date.now() - lastYield > slice()) { report(base + span * 0.75 * done / total, label); await tick(); lastYield = Date.now(); }
           }
           if (st.cancel) break;
           if ((job.tailMode && job.tailMode !== 'leave') || job.trimStart) { ({ L, R } = postRender(L, R, Math.round(job.secs * sr), { tail: job.tailMode || 'leave', trimStart: !!job.trimStart })); peak = -1; }   // Wrap / Cut Remainder, Trim Silence
@@ -742,7 +747,7 @@ export function createWebBackend() {
               const l = L[k], r = R[k];
               for (const f of enc.encode(l, r, l.length)) parts.push(f);
               L[k] = R[k] = null;
-              if (Date.now() - lastYield > 60) { report(base + span * (0.75 + 0.25 * (k + 1) / L.length), label + ' \u2014 MP3'); await tick(); lastYield = Date.now(); }
+              if (Date.now() - lastYield > slice()) { report(base + span * (0.75 + 0.25 * (k + 1) / L.length), label + ' \u2014 MP3'); await tick(); lastYield = Date.now(); }
             }
             if (st.cancel) break;
             for (const f of enc.finish()) parts.push(f);
