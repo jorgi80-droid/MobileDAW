@@ -3,6 +3,7 @@
 // constructed by commands.cpp on the UI / bridge thread). The Engine methods run on the audio thread and only swap pointers; whatever
 // they replace goes to the retire queue and is deleted later on a non-audio thread. render() never allocates, never locks.
 #pragma once
+#include "probe.h"
 #include <array>
 #include <cstring>
 #include <atomic>
@@ -152,6 +153,12 @@ class Engine {
   void fillLoad(int32_t* out) const;    // 2 * MAX_TRACKS: voices, load per mille (load not measured here: 0)
   double tickPos() const { return f2t(pos); }
   int devOut(int t, int d, float* out) {
+    if (d >= 3000 && d < 3100 && ok(t)) {   // an analysis probe on device d - 3000 of strip t (3099 = the strip after its chain); asking keeps it armed
+      int pd = d - 3000, k = -1, old = 0;
+      for (int j = 0; j < NPROBE; j++) { if (probeT[j] == t && probeD[j] == pd) { k = j; break; } if (probeIdle[j] > probeIdle[old]) old = j; }
+      if (k < 0) { for (int j = 0; j < NPROBE; j++) if (probeT[j] < 0) { k = j; break; } if (k < 0) k = old; probeT[k] = t; probeD[k] = pd; probe[k].init(sr); }
+      probeIdle[k] = 0; return probe[k].read(out);
+    }
     if (d == 998 && ok(t)) { Instrument* r = s[t].inst; return r ? r->readOut(out) : 0; }   // the instrument's own display data (Harmor: meter + partials)
     if ((d == 999 || d >= 2000) && ok(t)) { Instrument* r = s[t].inst; if (!r || !r->isRack) return 0; if (d == 999) return r->readOut(out); Device* x = r->sub(((d - 2000) >> 4) & 15, (d - 2000) & 15); return x ? x->readOut(out) : 0; }   // Instrument Rack: 999 = chain meters, 2000 + chain * 16 + j
     if (d >= 1000 && d < 2000 && ok(t)) { int q = d - 1000, r = q >> 8; Device* x = r < s[t].ndev && s[t].dev[r]->isRack ? s[t].dev[r]->sub((q >> 4) & 15, q & 15) : nullptr; return x ? x->readOut(out) : 0; }   // a device inside a rack
@@ -173,6 +180,9 @@ class Engine {
   void applyCC(Strip& st, int idx, double tick);
   void bendNew(Strip& st);
   void runDev(int strip, int di, Device* d, float* L, float* R, int n);
+  static const int NPROBE = 4;   // read-only analysis of the devices on screen (probe.h), up to four at once
+  Probe probe[NPROBE]; int probeT[NPROBE] = { -1, -1, -1, -1 }, probeD[NPROBE] = { -1, -1, -1, -1 }, probeIdle[NPROBE] = {};
+  void probeFeed(int strip, int di, const float* L, const float* R, int n) { for (int j = 0; j < NPROBE; j++) if (probeT[j] == strip && probeD[j] == di) probe[j].feed(L, R, n); }
   void runChain(Strip& st, int strip, float* L, float* R, int n);
   bool midiFx = false;                // core.js midiScan: some device listens to notes (Spectral Resonator in MIDI mode)
   void midiScan();

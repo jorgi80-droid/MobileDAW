@@ -17,7 +17,7 @@ import * as QS from '../quicksave.js';
 import * as PM from '../projects.js';
 import * as BR from '../browser.js';
 import { gestureTiming, haptic } from '../gesture.js';
-import { THEME_NAMES, applyTheme, currentTheme } from '../theme.js';
+import { THEME_NAMES, applyTheme, currentTheme, tone } from '../theme.js';
 const { state } = P;
 
 let api = null, on = false;
@@ -249,7 +249,7 @@ function syncCol() {
   if (!col) return;
   const g = TL.v2Geom(), n = g.n, nn = n + g.nx;
   topEl.style.height = g.ruler + 'px'; col.style.setProperty('--tc-top', g.ruler + 'px');
-  const parts = [wide(), state.sel.track];
+  const parts = [wide(), state.sel.track, currentTheme()];   // a theme change repaints the column (its colours)
   for (let i = 0; i < n; i++) { const t = state.tracks[i]; parts.push(t.id, t.kind, t.name, t.color, t.mute, t.solo, !!t.arm, Math.round(t.vol * 100), Math.round(t.pan * 100), !!t.fold); }
   for (let i = n; i < nn; i++) { const x = TL.v2XRow(i), q = P.tr(x.strip) || {}; parts.push(x.name, x.color, Math.round((q.vol ?? 1) * 100), Math.round((q.pan || 0) * 100)); }
   const sig = parts.join('|');
@@ -264,7 +264,7 @@ function syncCol() {
       r._i = i;
       const tile = r.firstChild;
       if (kind === 'trk') {
-        const t = state.tracks[i]; r.style.setProperty('--tc', t.color); tile.innerHTML = FOLD(!!t.fold) + '<span class="tc-nm"></span>'; tile.lastChild.textContent = t.name;
+        const t = state.tracks[i]; r.style.setProperty('--tc', tone(t.color)); tile.innerHTML = FOLD(!!t.fold) + '<span class="tc-nm"></span>'; tile.lastChild.textContent = t.name;
         r.classList.toggle('sel', state.sel.track === i); r.classList.toggle('muted', !!t.mute); r.classList.toggle('auto', t.kind === 'auto'); r.classList.toggle('fold', !!t.fold);
         r.querySelector('.tc-name .nm').textContent = t.name;
         r.querySelector('.tc-m').classList.toggle('on', !!t.mute); r.querySelector('.tc-solo').classList.toggle('on', !!t.solo);
@@ -273,7 +273,7 @@ function syncCol() {
         const pn = Math.round(clamp(t.pan, -1, 1) * 50), pe = r.querySelector('.tc-pan'); pe.style.setProperty('--a', (clamp(t.pan, -1, 1) * 135).toFixed(1) + 'deg'); pe.title = 'Pan ' + (pn === 0 ? 'C' : Math.abs(pn) + (pn < 0 ? 'L' : 'R'));
         tile.setAttribute('aria-label', t.name);
       } else {
-        const x = TL.v2XRow(i), q = P.tr(x.strip) || { vol: 1, pan: 0 }; r._strip = x.strip; r.style.setProperty('--tc', x.color); tile.innerHTML = '<span class="tc-nm"></span>'; tile.lastChild.textContent = x.name; r.classList.toggle('sel', state.sel.track === x.strip); r.classList.add('xrow'); r.classList.toggle('master', !!x.master); tile.setAttribute('aria-label', x.name);
+        const x = TL.v2XRow(i), q = P.tr(x.strip) || { vol: 1, pan: 0 }; r._strip = x.strip; r.style.setProperty('--tc', tone(x.color)); tile.innerHTML = '<span class="tc-nm"></span>'; tile.lastChild.textContent = x.name; r.classList.toggle('sel', state.sel.track === x.strip); r.classList.add('xrow'); r.classList.toggle('master', !!x.master); tile.setAttribute('aria-label', x.name);
         r.querySelector('.tc-name .nm').textContent = x.name;
         const u = Math.sqrt(clamp((q.vol ?? 1) / VMAX, 0, 1)); r.querySelector('.tc-vol').style.setProperty('--u', u.toFixed(4)); r.querySelector('.tc-ctl .db').textContent = (q.vol ?? 1) > 1e-4 ? (20 * Math.log10(q.vol ?? 1)).toFixed(1) + ' dB' : '-\u221e';
         const pp = clamp(q.pan || 0, -1, 1), pn = Math.round(pp * 50), pe = r.querySelector('.tc-pan'); pe.style.setProperty('--a', (pp * 135).toFixed(1) + 'deg'); pe.title = 'Pan ' + (pn === 0 ? 'C' : Math.abs(pn) + (pn < 0 ? 'L' : 'R'));

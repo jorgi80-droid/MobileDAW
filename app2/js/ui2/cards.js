@@ -14,6 +14,8 @@ import { gestureTiming } from '../gesture.js';
 import { fxDisplay } from './fxdisp.js';
 import { realScreen } from './realdisp.js';
 import { kitView, instKitView } from '../fxkit.js';
+import { liveLayer, modeFor } from './liveview.js';
+import { tone } from '../theme.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const tabMem = new Map();                        // the open tab per card (device id / instrument track id), kept across re-renders
@@ -157,6 +159,15 @@ function stepper(p, label, get, set) {
   const paint = () => { const k = idx(), t = String(items[k] ?? ''); if (v.textContent !== t) v.textContent = t; v.title = t; up.disabled = k >= items.length - 1; dn.disabled = k <= 0; };
   el.sync = paint; paint(); return el;
 }
+// which column a parameter lands in (as control() decides) and, for a field, about how wide it is: for the card's fixed width
+function kindOf(p, mode) {
+  if (!p) return { k: 'kn' };
+  const n = String(p.n).trim(), sw = isSwitch(p), li = isList(p);
+  if (mode === true) return li ? { k: 'st' } : !sw && (ENV_RE.test(n) || FADER_RE.test(n)) ? { k: 'vs' } : sw ? { k: 'tg' } : { k: 'kn' };
+  if (!li && !sw && (SLIDER_RE.test(n) || FX_FADER_RE.test(n) || BAND_RE.test(n))) return { k: 'vs' };
+  if (li) { const seg = p.items.length <= 4 && p.items.every((x) => String(x).length <= 9); return { k: 'ls', w: seg ? Math.min(210, 18 + p.items.reduce((a, x) => a + 14 + String(x).length * 6.5, 0)) : 150 }; }
+  return sw ? { k: 'tg' } : { k: 'kn' };
+}
 function control(p, label, get, set, onLong, vert) {
   if (vert === true) {   // an instrument's panel: lists as steppers, envelope stages and levels as vertical sliders
     if (isList(p)) return stepper(p, label, get, set);
@@ -205,7 +216,13 @@ const SECTIONS = {
 };
 // card tab -> the full editor's page (its tabs: DirectWave 5, GMS 8, MiniSynth 6, SuperSaw 8)
 const TABMAP = { 30: [0, 1, 2, 3, 4], 31: [0, 1, 2, 3, 4, 5, 6, 7, 7, 7], 32: [0, 1, 2, 3, 4, 5, 5, 5, 5], 33: [0, 0, 1, 2, 3, 4, 5, 6, 7, 7] };
+// the big synths on a card show a mini editor (owner, 2026-11-28): gain, pitch and the amp envelope; everything else in the full editor
+const MINI = {
+  37: [['Utama', [0, 3, 4, 35, 37, 38, 39]]],   // Moisture: MasterVol, A Octave, A Semi, Env1 A / D / S / R
+  38: [['Utama', [0, 4, 5, 40, 41, 42, 43]]],   // Harmor: Volume, Coarse, Fine, Attack / Decay / Sustain / Release
+};
 function instGroups(def, type) {
+  if (MINI[type]) return MINI[type].map(([n, ks]) => [n, ks.filter((k) => def.params[k] && !def.params[k].hidden), '']).filter((g) => g[1].length);
   if (SECTIONS[type]) {
     const used = new Set(), out = SECTIONS[type].map(([n, ks]) => [n, ks.filter((k) => def.params[k] && !def.params[k].hidden && !used.has(k) && used.add(k)), '']).filter((g) => g[1].length);
     const rest = def.params.map((_, k) => k).filter((k) => !used.has(k) && !def.params[k].hidden);
@@ -273,8 +290,22 @@ function body(key, groups, mk, every, bigTabs, onTab) {
       if (cl.style.height !== hh + 'px') cl.style.height = hh + 'px';
       const kn = cl.querySelector('.u2col.kn'), tg = cl.querySelector('.u2col.tg');
       const fx = cl.classList.contains('fx');
-      if (kn) { const n = kn.children.length, r = Math.max(1, Math.min(fx ? (n >= 3 ? 3 : 1) : n >= (hh >= 130 ? 4 : 6) ? 2 : 1, Math.floor(hh / (fx ? 60 : 64)))), c = Math.ceil(n / r);
-        if (kn.style.getPropertyValue('--kr') !== String(r)) kn.style.setProperty('--kr', String(r)); kn.style.flexGrow = fx ? '0' : String(c); kn.style.minWidth = (c * (fx ? 60 : 64)) + 'px'; }
+      const knRows = (n) => Math.max(1, Math.min(fx ? (n >= 3 ? 3 : 1) : n >= (hh >= 130 ? 4 : 6) ? 2 : 1, Math.floor(hh / (fx ? 60 : 64))));
+      if (kn) { const n = kn.children.length, r = knRows(n), c = Math.ceil(n / r);
+        if (kn.style.getPropertyValue('--kr') !== String(r)) kn.style.setProperty('--kr', String(r)); kn.style.flexGrow = String(c); kn.style.minWidth = (c * (fx ? 60 : 64)) + 'px'; }
+      { // the card keeps one width on every tab: the widest tab's columns, worked out from its controls (no tab makes it jump)
+        const tr = Math.max(1, Math.floor((hh + 5) / 33)), G = 6;
+        const wOf = (keys) => { const c = { tg: 0, st: 0, ls: 0, kn: 0, vs: 0 }; let lsW = 0;
+          for (const k of keys) { const q = kindOf(mk.def(k), mk.cols); c[q.k]++; if (q.k === 'ls') lsW = Math.max(lsW, q.w); }
+          const cols = [c.tg ? Math.ceil(c.tg / tr) * 97 : 0, c.st * (76 + G), lsW ? lsW + G : 0, c.kn ? Math.ceil(c.kn / knRows(c.kn)) * ((fx ? 60 : 64) + G) : 0, c.vs * ((fx ? 48 : 50) + G)];
+          return cols.reduce((a, b) => a + b, 0); };
+        // capped at the screen less the card's display and a peek of the next card: a tab wider than that scrolls inside the card, the card itself stays put
+        const cap = Math.max(300, Math.round(window.innerWidth) - 330), wv = Math.min(cap, Math.max(fx ? 0 : 340, ...groups.map((gr) => wOf(gr[1]))));
+        const want = wv + 'px', host = cl.parentElement;
+        if (host && host.style.width !== want) { host.style.width = want; host.style.maxWidth = want; }
+        if (cl.style.minWidth !== '100%') cl.style.minWidth = '100%';
+        if (host) host.classList.toggle('ovf', cl.scrollWidth > host.clientWidth + 2 && host.scrollLeft + host.clientWidth < cl.scrollWidth - 2);   // more to the right: a fade says so
+      }
       if (tg) { const n = tg.children.length, r = Math.max(1, Math.min(n, Math.floor((hh + 5) / 33))), c = Math.ceil(n / r);
         if (tg.style.getPropertyValue('--tr') !== String(r)) tg.style.setProperty('--tr', String(r)); tg.style.flexGrow = "0"; tg.style.minWidth = (c * 92 + (c - 1) * 5) + 'px'; }
       return;
@@ -411,7 +442,10 @@ export function fxCard(i, d, di, n, api) {
   // the module's own display (real formulas, real parameters) when it has one, else the card's drawn graphic
   const real = d.type === 16 || !def.kit ? null : realScreen(() => kitView({ i, di, d, def, every: api.every, set: (k, v) => P.setDeviceParam(i, di, k, v), refreshKnobs: () => {} }), api.every);
   const hero = d.type === 16 ? null : real || fxDisplay({ def, d, family: famOf(d.type), strip: i, every: api.every, get: (k) => d.params[k] ?? def.params[k].def });
-  if (groups.length) kids.push(body('d' + d.id, groups, mk, api.every));
+  // the live layer: what the open tab is about (spectrum, stereo field, level) from the module's own output while sound plays
+  const fam = famOf(d.type), live = hero && d.type !== 16 ? liveLayer(i, di, api.every) : null;
+  if (live) { hero.append(live); hero.classList.add('haslive'); }
+  if (groups.length) kids.push(body('d' + d.id, groups, mk, api.every, false, live ? (gi) => live.setMode(modeFor(groups[gi] && groups[gi][0], fam)) : null));
   else kids.push(h('div', { class: 'u2c-empty' }, 'Modul ini tidak punya parameter.'));
   return cardV3('fx' + (off ? ' off' : ''), cat[1], head, hero, null, kids);
 }
@@ -432,12 +466,12 @@ export function instCard(i, t, api) {
     foot.push(h('button', { class: 'u2chip prog', onclick: (e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect();
       menu(pr.map((q, k) => ({ label: nm(q), check: k === (t.inst.sf.preset || 0), fn: () => P.setSfPreset(i, k) })), r.left, r.top - 8); } }, nm(cur)));
   }
-  for (const x of api.extra.slice(0, 1)) foot.push(h('button', { class: 'u2chip', onclick: (e) => x.fn(e.currentTarget.getBoundingClientRect()) }, x.label.replace(/\u2026$/, '').replace(/^Zona sample$/, 'Zona')));
+  for (const x of api.extra.slice(0, 1)) foot.push(h('button', { class: 'u2chip', onclick: (e) => x.fn(e.currentTarget.getBoundingClientRect()) }, x.chip || x.label.replace(/\u2026$/, '').replace(/^Zona sample$/, 'Zona')));
   const kids = [];
   if (t.inst.missing) { const x = t.inst.missing; kids.push(h('div', { class: 'u2c-warn' }, (x.name || 'Instrumen') + ': ' + (x.sample ? 'sample ' + x.sample.split('/').pop() : 'program') + ' tidak tersedia')); }
   if (t.kind === 'drum') {   // the drum kit: its pads and the chosen pad's sound
     kids.push(drumBody(i, t, api));
-    return cardV3('inst drum', t.color || 'var(--accent)', head, fxDisplay({ def, d: null, family: 'inst', strip: i, every: api.every, get: () => 0 }), foot, kids);
+    return cardV3('inst drum', (t.color ? tone(t.color) : 'var(--accent)'), head, fxDisplay({ def, d: null, family: 'inst', strip: i, every: api.every, get: () => 0 }), foot, kids);
   }
   const groups = instGroups(def, t.inst.type);
   const get = (k) => t.inst.params[k] ?? def.params[k].def;
@@ -447,10 +481,13 @@ export function instCard(i, t, api) {
   // the instrument's own display (FL Studio Mobile's synths: the page of the card's tab; 3x Osc: its oscillators)
   const real = midi && def.view === 'kit' && t.inst.type !== 6 ? realScreen(() => instKitView(i, t, api.every), api.every) : null;
   const tmap = TABMAP[t.inst.type];
-  if (groups.length) kids.push(body('i' + t.id, groups, mk, api.every, false, real && real.setTab ? (gi) => real.setTab(tmap ? (tmap[gi] ?? 0) : 0) : null));
-  else kids.push(h('div', { class: 'u2c-empty' }, 'Diatur lewat editornya.'));
   const hero = real || (t.inst.type === 6 ? sfScreen(t, def, api.every) : fxDisplay({ def, d: null, family: 'inst', strip: i, every: api.every, get }));
-  return cardV3('inst', t.color || 'var(--accent)', head, hero, foot, kids, midi ? miniKeys(i, t.id) : null);
+  const live = hero && midi ? liveLayer(i, -1, api.every) : null;   // level / stereo / spectrum of the track's sound on the tabs about them
+  if (live) { hero.append(live); hero.classList.add('haslive'); }
+  const onTab = (gi) => { if (real && real.setTab) real.setTab(tmap ? (tmap[gi] ?? 0) : 0); if (live) live.setMode(modeFor(groups[gi] && groups[gi][0], 'inst')); };
+  if (groups.length) kids.push(body('i' + t.id, groups, mk, api.every, false, onTab));
+  else kids.push(h('div', { class: 'u2c-empty' }, 'Diatur lewat editornya.'));
+  return cardV3('inst', (t.color ? tone(t.color) : 'var(--accent)'), head, hero, foot, kids, midi ? miniKeys(i, t.id) : null);
 }
 
 // ---- drum kit: a grid of pads (tap = choose + hear it), the chosen pad's Gain / Pan / Pitch / Decay (+ Start / End for a sample),

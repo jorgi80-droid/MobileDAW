@@ -54,17 +54,17 @@ function knobGrid(def, count) {
 function harmorMenu(i, t) {
   const H = () => import('./harmor/harmor.js'), name = (p) => p.split('/').pop();
   return [
-    { label: 'Image synthesis: muat gambar\u2026', fn: async () => {
-      const f = await eng.importFiles('image/*,.png,.jpg,.jpeg,.webp,.bmp,.gif'); if (!f.length) return;
-      toast('Membuat peta dari ' + name(f[0]) + '\u2026', 8000); const r = await (await H()).harmorLoadImage(i, f[0]);
-      toast(r.error || 'Gambar menjadi peta partial Harmor (Map Mix 100 %).', r.error ? 5000 : 3000); } },
-    { label: 'Resynthesis: muat audio\u2026', fn: async () => {
+    { label: 'Resintesis: muat WAV (vokal jadi melodi)\u2026', chip: 'WAV', fn: async () => {
       const f = await eng.importFiles('audio/*,.wav,.mp3,.flac,.ogg,.aif,.aiff,.m4a'); if (!f.length) return;
       toast('Menganalisis ' + name(f[0]) + '\u2026', 20000);
       const r = await (await H()).harmorLoadAudio(i, f[0], { quality: 1 }, (x) => toast('Menganalisis ' + name(f[0]) + ' ' + Math.round(x * 100) + ' %', 4000));
       if (r.error) { toast(r.error, 5000); return; }
       const rp = r.report;
       toast(rp ? (rp.pitched ? `Resintesis: nada ${noteName(Math.round(rp.note))} (${rp.hz.toFixed(1)} Hz), ${rp.partials} partial, ${Math.round(rp.voiced * 100)} % bernada.` : `Resintesis tanpa nada: ${rp.why}. Peta spektrum frekuensi dipakai.`) : 'Resintesis dimuat (dari cache).', 5000); } },
+    { label: 'Image synthesis: muat gambar\u2026', fn: async () => {
+      const f = await eng.importFiles('image/*,.png,.jpg,.jpeg,.webp,.bmp,.gif'); if (!f.length) return;
+      toast('Membuat peta dari ' + name(f[0]) + '\u2026', 8000); const r = await (await H()).harmorLoadImage(i, f[0]);
+      toast(r.error || 'Gambar menjadi peta partial Harmor (Map Mix 100 %).', r.error ? 5000 : 3000); } },
     { label: 'Hapus peta partial', dim: !t.inst.hm, fn: async () => (await H()).harmorClearMap(i) },
   ];
 }

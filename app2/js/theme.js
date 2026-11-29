@@ -92,12 +92,28 @@ let ACT = THEMES.dark;                                    // the applied theme: 
 export function setThemeAdjust(a) { for (const k of Object.keys(ADJ)) if (a && typeof a[k] === 'number' && isFinite(a[k])) ADJ[k] = k === 'hue' ? Math.max(-180, Math.min(180, a[k])) : Math.max(-1, Math.min(1, a[k])); applyTheme(current); }
 export const themeAdjust = () => ({ ...ADJ });
 // a clip / track colour under the Color Intensity and Color Hue adjustments (Live shifts the clip colours with them); unchanged without them
+// MobileDAW 2: every theme has its own character (owner, 2026-11-28): an accent of its own and its own treatment of the clip / track
+// colours - saturation (s), lightness shift (l) and a small hue turn (h). Material You: soft pastel tones; OLED: vivid; low contrast: calm.
+const THEME_CLIP = {
+  materialyou: { s: 0.72, l: 0.05, h: 0 }, studio: { s: 0.62, l: -0.02, h: 6 }, dark: { s: 1, l: 0, h: 0 }, live12: { s: 0.95, l: 0, h: 0 },
+  middark: { s: 0.88, l: 0.01, h: -4 }, lowc: { s: 0.66, l: -0.04, h: 0 }, medc: { s: 0.84, l: 0, h: 4 }, highc: { s: 1.1, l: 0.03, h: 0 },
+  live: { s: 1, l: 0, h: 0 }, black: { s: 1.15, l: -0.05, h: 0 },
+  light: { s: 0.9, l: -0.04, h: 0 }, live12light: { s: 0.86, l: -0.03, h: 0 }, midlight: { s: 0.8, l: -0.02, h: -6 },
+  lightmc: { s: 0.82, l: -0.05, h: 8 }, lightlc: { s: 0.64, l: 0.04, h: 0 }, lighthc: { s: 1.05, l: -0.09, h: 0 },
+};
+// the accent of each theme (playhead, selection, active tools, focused controls) and the ink on it; themes not listed keep their own
+const THEME_ACCENT = {
+  middark: ['#4cc2ff', '#06202c'], lowc: ['#9bd36b', '#14230b'], medc: ['#7c9cff', '#0d1638'], highc: ['#ffd84a', '#2a2200'], live12: ['#ff9a4c', '#2a1300'],
+  black: ['#ff5fa2', '#2b0716'], live: ['#f7a33b', '#2a1700'], midlight: ['#1f8fd6', '#ffffff'], lightmc: ['#7a5af5', '#ffffff'],
+  lightlc: ['#2f9e6a', '#ffffff'], lighthc: ['#d62f2f', '#ffffff'], live12light: ['#e8771c', '#ffffff'],
+};
 const toneCache = new Map();
 export function tone(hex) {
-  if (!ADJ.intensity && !ADJ.hue) return hex;
+  const tc = THEME_CLIP[current] || { s: 1, l: 0, h: 0 };
+  if (!ADJ.intensity && !ADJ.hue && tc.s === 1 && !tc.l && !tc.h) return hex;
   let r = toneCache.get(hex); if (r) return r;
   const m = /^#([0-9a-f]{6})$/i.exec(String(hex)); if (!m) return hex;
-  const R = parseInt(m[1].slice(0, 2), 16), G = parseInt(m[1].slice(2, 4), 16), B = parseInt(m[1].slice(4, 6), 16), [hh, sat, l] = hsl(R, G, B), c = unhsl(hh + ADJ.hue, Math.max(0, Math.min(1, sat * (1 + 0.9 * ADJ.intensity))), l);
+  const R = parseInt(m[1].slice(0, 2), 16), G = parseInt(m[1].slice(2, 4), 16), B = parseInt(m[1].slice(4, 6), 16), [hh, sat, l] = hsl(R, G, B), c = unhsl(hh + ADJ.hue + tc.h, Math.max(0, Math.min(1, sat * tc.s * (1 + 0.9 * ADJ.intensity))), Math.max(0.08, Math.min(0.92, l + tc.l)));
   r = '#' + c.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join(''); toneCache.set(hex, r); return r;
 }
 export const currentTone = () => THEME_TONE[current] || 'dark';
@@ -138,7 +154,7 @@ export const T = (token) => ACT[token];     // theme token for canvas code, e.g.
 export const currentTheme = () => current;
 export function applyTheme(name) {
   if (!THEMES[name]) name = 'dark';
-  current = name; ACT = adjust(THEMES[name]); cache.clear(); toneCache.clear(); buildRamp();
+  current = name; ACT = adjust(THEMES[name]); if (THEME_ACCENT[name]) { ACT = { ...ACT, '--accent': THEME_ACCENT[name][0], '--accent-ink': THEME_ACCENT[name][1] }; } cache.clear(); toneCache.clear(); buildRamp();
   const root = document.documentElement;
   for (const [k, v] of Object.entries(ACT)) root.style.setProperty(k, v);
   const tone = THEME_TONE[name] || name;              // derived themes reuse the CSS rules of their base

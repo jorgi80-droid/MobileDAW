@@ -1351,7 +1351,7 @@ html.ui2 .m2-fad em::after { display: none !important; }
 
 /* ===== instrument panel in columns (switches | lists | knobs | sliders), filling the panel's whole height and width =====
    the knobs grow with their cell, the envelope stages and levels are vertical Material You sliders, a list is a stepper */
-.u2c.v3.inst .u2cols { display: flex; align-items: stretch; gap: 6px; min-width: 440px; box-sizing: border-box; }
+.u2c.v3.inst .u2cols { display: flex; align-items: stretch; gap: 6px; box-sizing: border-box; }
 .u2cols > * { flex: 1 1 0; min-width: 0; box-sizing: border-box; }
 .u2cols > .u2st, .u2cols > .u2vs, .u2cols .u2d, .u2cols .u2t, .u2cols > .u2dd, .u2cols > .u2seg-f, .u2cols > .u2sl { border-radius: 16px; background: var(--panel2); margin: 0; }
 .u2col.kn { display: grid; grid-template-rows: repeat(var(--kr, 1), minmax(0, 1fr)); grid-auto-flow: column; grid-auto-columns: minmax(60px, 1fr); gap: 6px; }
@@ -1409,7 +1409,7 @@ html.ui2 .m2-fad em::after { display: none !important; }
 .u2c.v3 .u2s.haskb.kbhide.kbshow > :is(.u2real, .u2fx, .u2sf) { visibility: hidden; }
 .u2c.v3 .u2s.haskb.kbhide.kbshow > .u2kb-tg { color: var(--ccm, var(--accent)); bottom: auto; top: 62px; }
 /* a narrower instrument panel: it grows in height (the rack is taller), not sideways */
-.u2c.v3.inst .u2cols { min-width: 340px !important; }
+.u2c.v3.inst .u2cols { min-width: 0; }
 .u2c.v3.inst .u2vs { flex: 0 0 50px !important; min-width: 50px !important; }
 .u2c.v3.inst .u2st { flex: 0 0 76px !important; min-width: 76px !important; }
 .u2c.v3.inst .u2col.kn { grid-auto-columns: minmax(60px, 74px); flex-grow: 0 !important; }
@@ -1423,7 +1423,7 @@ html.ui2 .m2-fad em::after { display: none !important; }
 .u2c.v3:not(.inst) .u2c-dials > .u2d .n, .u2c.v3:not(.inst) .u2c-dials > .u2d .v { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ===== compact effect panel: columns sized to their content (switch chips | fields | knobs | faders), small tiles ===== */
-.u2cols.fx { min-width: 0 !important; gap: 5px; }
+.u2cols.fx { gap: 5px; }
 .u2cols.fx > * { flex: 0 0 auto !important; }
 .u2cols.fx .u2d, .u2cols.fx > .u2vs, .u2cols.fx .u2col.ls > * { border-radius: 12px !important; background: rgba(255, 255, 255, .045) !important; }
 .u2cols.fx .u2col.kn { grid-auto-columns: 60px !important; gap: 5px; flex-grow: 0 !important; }
@@ -1580,3 +1580,17 @@ html.ui2 #browser .blist > .row { min-height: 54px; border-radius: 14px; }
 html.ui2 #browser .hint { border-radius: 14px; padding: 12px 14px; line-height: 1.45; }
 html.ui2 #layer > .modal.big { transform: translateX(-50%) !important; }
 html.ui2 #layer > .modal.big > .prefs { overflow-y: auto; min-height: 0; }
+/* the live layer over a module's screen (liveview.js): above the drawing, under the title bar, never in the way of a touch */
+.u2c.v3 .haslive { position: relative; }
+.u2live { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; transition: opacity calc(.25s * var(--anim, 1)); z-index: 1; border-radius: inherit; }
+.u2live.on { opacity: 1; }
+/* an effect's columns share out the card's fixed width: knob columns widen, faders up to 64 px */
+.u2cols.fx .u2col.kn { flex-grow: 1 !important; grid-auto-columns: minmax(60px, 1fr) !important; }
+.u2cols.fx > .u2vs { flex: 1 1 48px !important; max-width: 64px; }
+.u2cols.fx { justify-content: flex-start; }
+
+/* the card's control area: as wide as its widest tab (cards.js), a wider tab scrolls sideways inside it */
+.u2c.v3 .u2c-g:has(> .u2cols) { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; flex: none; }
+.u2c.v3 .u2c-g:has(> .u2cols)::-webkit-scrollbar { display: none; }
+.u2c.v3 .u2cols { width: max-content; }
+.u2c.v3 .u2c-g.ovf { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }

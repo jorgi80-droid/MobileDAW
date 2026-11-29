@@ -224,11 +224,14 @@ void Engine::loadSample(int id, Sample* smp) { if (id >= 0 && id < 256) { retire
 
 void Engine::runDev(int strip, int di, Device* d, float* L, float* R, int n) {
   fxRun(d, L, R, n);
+  probeFeed(strip, di, L, R, n);
   double x = (double)L[0] + L[n - 1] + R[n - 1];
   if (!(x > -1e6 && x < 1e6)) { d->bypass = true; for (int i = 0; i < n; i++) { L[i] = 0; R[i] = 0; } err(2, strip, di, "nilai tidak valid (NaN/tak hingga)"); }
 }
 void Engine::runChain(Strip& st, int strip, float* L, float* R, int n) {
   for (int i = 0; i < st.ndev; i++) if (!st.dev[i]->bypass) { if (st.dev[i]->hasTr) st.dev[i]->tr(playing, f2t(pos) / PPQ); runDev(strip, i, st.dev[i], L, R, n); if (st.dev[i]->isMod) applyMod(st.dev[i]); }
+  probeFeed(strip, 99, L, R, n);   // the strip after its chain (an instrument card's live view)
+  for (int j = 0; j < NPROBE; j++) if (probeT[j] == strip && ++probeIdle[j] > 2000) probeT[j] = probeD[j] = -1;   // nobody asked for ~5 s: that probe rests
 }
 // core.js applyMod: a modulator writes its mapped value into the target device (or the instrument when d = -1)
 void Engine::applyMod(Device* m) {

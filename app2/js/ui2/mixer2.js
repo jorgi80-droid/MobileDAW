@@ -5,6 +5,7 @@ import * as P from '../project.js';
 import { MASTER, RET0 } from '../engine.js';
 import { checkpoint } from '../history.js';
 import { gestureTiming } from '../gesture.js';
+import { tone } from '../theme.js';
 const { state } = P;
 const VMAX = 1.4, meterFrac = (lv) => clamp((20 * Math.log10(Math.max(lv, 1e-4)) + 60) / 66, 0, 1);
 let root = null, list = null, strips = [], sig = '';
@@ -18,7 +19,7 @@ const ICON = {
 const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 // the tracks, then the Master (the return channels A / B live in "Mixer lengkap", not here)
 const order = () => { const o = []; state.tracks.forEach((t, i) => { if (t.kind !== 'auto') o.push(i); }); o.push(MASTER); return o; };
-const colorOf = (i) => (i === MASTER ? (state.master.color || '#c9c9cf') : i >= RET0 ? (state.returns[i - RET0].color || '#a89be0') : state.tracks[i].color);
+const colorOf = (i) => tone(i === MASTER ? (state.master.color || '#c9c9cf') : i >= RET0 ? (state.returns[i - RET0].color || '#a89be0') : state.tracks[i].color);   // the theme's own treatment of track colours
 const nameOf = (i) => (i === MASTER ? 'Master' : P.tr(i).name);
 const dbTxt = (v) => (v > 1e-4 ? (20 * Math.log10(v)).toFixed(1) : '-∞');
 
@@ -106,5 +107,6 @@ export function initMixer2(host) {
   root = h('section', { id: 'mix2', hidden: true }, list);
   host.append(root);
   P.onChange((w) => { if (w === 'tracks' || w === 'all') build(); else if (w === 'mix' || w === 'sel') update(); });
+  window.addEventListener('themechange', () => update());
   build();
 }
