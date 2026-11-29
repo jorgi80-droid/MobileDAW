@@ -82,9 +82,9 @@ await page.evaluate(async () => {
   const P = await import('./js/project.js'); P.seekTo(P.BAR * 6);
 });
 const rr = await page.evaluate(async () => { const TL = await import('./js/timeline.js'), P = await import('./js/project.js'); const r = document.querySelector('#arr canvas').getBoundingClientRect(), g = TL.v2Geom(); const b1 = TL.v2ClipBox(1, P.state.tracks[1].clips[0].id); return { y: r.top + 12, x0: r.left + b1.x - 3, x1: r.left + b1.x + b1.w + 3 }; });
-await page.mouse.move(rr.x0, rr.y); await page.mouse.down(); await page.mouse.move(rr.x1, rr.y, { steps: 10 }); await page.mouse.up(); await page.waitForTimeout(300);
+await page.mouse.move(rr.x0, rr.y); await page.mouse.down(); await page.mouse.move(rr.x1, rr.y, { steps: 10 }); await page.mouse.up(); await page.waitForTimeout(700);
 const items = await page.evaluate(() => [...document.querySelectorAll('.menu .mi, .menu button, .ctx button, [role=menuitem]')].map((e) => e.textContent.trim()));
-ok(items.includes('Salin ke playhead') && items.includes('Pindah ke playhead'), 'the ruler range menu offers Salin / Pindah ke playhead');
+ok(items.includes('Salin ke playhead') && items.includes('Pindah ke playhead'), 'the ruler range menu offers Salin / Pindah ke playhead' + (items.includes('Salin ke playhead') ? '' : ' [' + items.slice(0, 6).join(' | ') + ']'));
 if (items.includes('Salin ke playhead')) {
   await page.waitForTimeout(700); await page.click('.menu .mi:text-is("Salin ke playhead")'); await page.waitForTimeout(300);   // (a menu ignores taps in its first moments)
   ok(await page.evaluate(async () => { const P = await import('./js/project.js'); return P.state.tracks[1].clips.some((c) => c.start >= P.BAR * 6 && c.start < P.BAR * 7); }), 'Salin ke playhead puts a copy of the range at the playhead');   // the range start snaps to the grid, so the copy starts at the playhead + (clip start - range start)
