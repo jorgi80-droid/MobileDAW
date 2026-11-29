@@ -1753,3 +1753,19 @@ html.ui2 .m2-pv { min-width: 0 !important; width: auto !important; flex: 0 1 aut
 
 /* module screens keep the dark palette in every theme (text, tracks and controls drawn on them read as on a dark screen) */
 .u2c.v3 .u2s { --text: #e8e8ec; --dim: #9b9ca4; --lv-ink: #e4e4e6; --lv-dim: #a0a0a6; --lv-trk: #5f5f66; --lv-ctl: #2a2b30; --lv-well: #141519; color: #e8e8ec; }
+/* an effect's page is exactly the card's width: its tiles shrink to their planned minimum before anything sticks out */
+.u2c.v3 .u2c-g > .u2cols.fx { width: 100% !important; max-width: 100%; }
+.u2c.v3 .u2c-g > .u2cols.fx > .u2vs { flex-shrink: 1 !important; }
+/* an effect's list column with more fields than it is tall (Arpeggiator): fields keep their height (they overlapped) and the column scrolls */
+.u2c.v3 .u2cols.fx .u2col.ls { overflow-y: auto; overflow-x: hidden; scrollbar-width: none; justify-content: safe center; min-height: 0; }
+.u2c.v3 .u2cols.fx .u2col.ls > * { flex: none !important; }
+/* the audio card without a clip: one clear way to add one (as DirectWave's empty screen) */
+.u2au-add { display: none; }
+.u2padscr.empty > :is(canvas, .u2padinfo) { display: none; }
+.u2padscr.empty > .u2au-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; flex: 1 1 auto; border: 1px dashed rgba(255, 255, 255, .16);
+  border-radius: 14px; background: rgba(255, 255, 255, .03); color: rgba(255, 255, 255, .7); font: 600 11px/1.2 var(--font); }
+.u2padscr.empty > .u2au-add > b { width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--cc, var(--accent)) 30%, transparent); color: #fff; font: 600 20px/1 var(--font); }
+.u2padscr.empty > .u2au-add:active { transform: scale(.98); }
+/* pages with few controls: the knob tiles take the rest of the page (no maximum), faders up to 110 px */
+.u2c.v3 .u2cols.fx > .u2col.kn, .u2c.v3.inst .u2cols:not(.fx) > .u2col.kn { grid-auto-columns: minmax(60px, 1fr) !important; }
+.u2c.v3 .u2cols.fx > .u2vs { max-width: 110px !important; }

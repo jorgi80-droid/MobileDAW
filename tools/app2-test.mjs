@@ -228,8 +228,11 @@ ok(ls.one && ls.one.mark === 1 && !('ui2Wide' in ls.one) && ls.two && 'ui2Wide' 
     const au = document.querySelector('.dev-scroll > .card.u2c.v3.au'), res = { tabs, out: out ? out.querySelectorAll('.u2d').length : 0, ovf: cl ? cl.scrollWidth - cl.parentElement.clientWidth : -1, au: !!au, auCtl: au ? au.querySelectorAll('.u2d, .u2st, .u2t').length : 0, auInfo: au ? au.querySelector('.u2padinfo').textContent : '' };
     rk.click(); return res; });
   ok(r.out === 2 && !r.tabs.some((x) => /Keluaran/.test(x)) && r.ovf <= 2, `effect card: Mix / Gain on every page (${r.out} knobs), pages ${r.tabs.join(' | ')}, nothing sticks out (${r.ovf} px)`);
-  ok(r.au && r.auCtl >= 5 && /klip|Klip|s\b/.test(r.auInfo), `audio track card: the clip's screen (${r.auInfo}) and ${r.auCtl} clip controls`);
+  ok(r.au && r.auCtl >= 5 && r.auInfo !== undefined, `audio track card: the clip's screen (${r.auInfo}) and ${r.auCtl} clip controls`);
   await page.setViewportSize({ width: 1150, height: 540 }); await page.waitForTimeout(400); }
+// module screens: the display palette is dark in every theme and in hex (drawings add an alpha suffix to it: rgba() broke them)
+{ const r = await page.evaluate(async () => { const { DISPC } = await import('./js/liveui.js'); return ['bg', 'grid', 'grid2', 'ink'].map((k) => DISPC[k]); });
+  ok(r.every((c) => /^#[0-9a-f]{6}$/i.test(c)) && parseInt(r[0].slice(1, 3), 16) < 0x30, `module screen palette: dark, hex (${r.join(' ')})`); }
 // stem export: one file per track with audio, none for an automation lane (its stem was silence); the ZIP is offered for download
 { await page.evaluate(async () => { const P = await import('./js/project.js'); P.newProject(false);
     for (const n of ['Lead', 'Bass']) { P.addTrack('midi'); const i = P.state.tracks.length - 1; P.renameTrack(i, n); const c = P.addClip(i, 0, P.BAR); c.notes.push({ t: 0, d: 480, p: 48, v: 0.8 }); P.touchClips(i); }

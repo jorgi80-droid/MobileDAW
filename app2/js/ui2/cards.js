@@ -648,12 +648,14 @@ export function audioCard(i, api) {
   const openEd = async () => { const c = clipOf(); if (!c) return; P.selectClip(i, c.id); (await import('../timeline.js')).openEditor(); };
   const head = header(AU_IC, h('div', { class: 'u2c-name' }, h('span', {}, 'Audio')), t.name, moreBtn(items));
   // the screen: the clip's waveform
-  const cv = h('canvas', { class: 'u2padwave' }), info = h('div', { class: 'u2padinfo' }), scr = h('div', { class: 'u2padscr' }, cv, info);
+  const add = h('button', { class: 'u2au-add', onclick: (e) => { e.stopPropagation(); if (api.addSample) api.addSample(); } }, h('b', {}, '+'), h('span', {}, 'Tambah sample ke track ini'));
+  const cv = h('canvas', { class: 'u2padwave' }), info = h('div', { class: 'u2padinfo' }), scr = h('div', { class: 'u2padscr' }, cv, info, add);
   let sig = '', peaks = null, pk = '';
   const draw = () => {
     const c = clipOf(); const smp = c && c.sample && P.state.samples[c.sample.path], buf = smp && smp.id != null && eng.sampleBuffers ? eng.sampleBuffers(smp.id) : null;
+    scr.classList.toggle('empty', !c);   // no clip yet: the screen offers to add one
     const w = (c && c.warp) || {}, db = c ? (c.gain > 0.004 ? 20 * Math.log10(c.gain) : -48) : 0, st = Math.round(w.pitch || 0);
-    info.textContent = !c ? 'Belum ada klip · seret sample dari Suara ke track ini' : `${(c.name || (c.sample && c.sample.name) || 'Klip').replace(/\.[^.]+$/, '')}${smp && smp.duration ? ' · ' + smp.duration.toFixed(2).replace('.', ',') + ' s' : ''}${Math.abs(db) > 0.05 ? ' · ' + (db > 0 ? '+' : '') + db.toFixed(1).replace('.', ',') + ' dB' : ''}${st ? ' · ' + (st > 0 ? '+' : '') + st + ' st' : ''}${w.rev ? ' · reverse' : ''}`;
+    info.textContent = !c ? '' : `${(c.name || (c.sample && c.sample.name) || 'Klip').replace(/\.[^.]+$/, '')}${smp && smp.duration ? ' · ' + smp.duration.toFixed(2).replace('.', ',') + ' s' : ''}${Math.abs(db) > 0.05 ? ' · ' + (db > 0 ? '+' : '') + db.toFixed(1).replace('.', ',') + ' dB' : ''}${st ? ' · ' + (st > 0 ? '+' : '') + st + ' st' : ''}${w.rev ? ' · reverse' : ''}`;
     const W = Math.round(cv.clientWidth), H = Math.round(cv.clientHeight); if (!W || !H) return;
     const s2 = [W, H, c && c.id, c && c.sample && c.sample.path, buf ? buf.l.length : 0, c && c.gain, w.rev].join('|'); if (s2 === sig) return; sig = s2;
     const dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr;

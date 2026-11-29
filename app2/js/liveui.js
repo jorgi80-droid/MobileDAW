@@ -105,7 +105,7 @@ if (typeof window !== 'undefined') window.addEventListener('themechange', () => 
 const tok = (k, d) => { let v = tokC.get(k); if (v === undefined) { try { v = (getComputedStyle(document.documentElement).getPropertyValue(k) || '').trim() || d; } catch (_) { v = d; } tokC.set(k, v); } return v; };
 // the display itself is always dark (an Ableton device screen, in every theme: the light themes drew a pale grey screen the light curves vanished on);
 // what is drawn on it takes the theme's accent (Material You)
-export const DISPC = { bg: '#141519', grid: 'rgba(255, 255, 255, .09)', grid2: 'rgba(255, 255, 255, .16)', ink: '#9b9ca4',
+export const DISPC = { bg: '#141519', grid: '#2a2b30', grid2: '#3b3c42', ink: '#9b9ca4',   // hex: some drawings add an alpha suffix
   get or() { return tok('--accent', '#fdb443'); }, orD: '#7f67be', get bl() { return tok('--accent', '#62cffa'); }, sel: '#4a4458', selD: '#332d41' };
 export function lvDisp(w, hh, draw, o = {}) {
   const c = document.createElement('canvas'), d = Math.min(3, window.devicePixelRatio || 1);
