@@ -9,7 +9,7 @@ function bar() {
   if (el && el.isConnected) return el;
   el = document.createElement('div'); el.className = 'ldm'; el.setAttribute('role', 'progressbar'); el.setAttribute('aria-valuemin', '0'); el.setAttribute('aria-valuemax', '100');
   el.innerHTML = '<div class="ldm-row"><span class="ldm-l"></span><b class="ldm-p"></b></div><div class="ldm-bar"><i></i></div>';
-  (document.getElementById('top-c') || document.body).append(el);
+  (document.querySelector('html.ui2 #top2 .t2-c') || document.getElementById('top-c') || document.body).append(el);   // MobileDAW 2: under the transport in its own top bar
   return el;
 }
 export const loadingBar = () => (el && el.isConnected ? el : null);   // tests / tutorial

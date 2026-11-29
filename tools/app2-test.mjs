@@ -162,6 +162,13 @@ ok(await page.evaluate(() => !!document.querySelector('#tcol2 .tc-top .snap, #tc
 await page.evaluate(async () => { const { prefs, savePrefs } = await import('./js/prefs.js'); prefs.ui2Wide = false; savePrefs(); });
 const ls = await page.evaluate(() => ({ one: JSON.parse(localStorage.getItem('mobiledaw.prefs.v1')), two: JSON.parse(localStorage.getItem('mobiledaw2.prefs.v1')) }));
 ok(ls.one && ls.one.mark === 1 && !('ui2Wide' in ls.one) && ls.two && 'ui2Wide' in ls.two, 'MobileDAW 2 keeps its own settings (1.0\'s are untouched)');
+// loading: the progress pill sits under the transport in MobileDAW 2's own top bar while the arrangement keeps scrolling at full rate
+{ const r = await page.evaluate(async () => { const L = await import('./js/loadprog.js'), TL = await import('./js/timeline.js');
+    const run = L.withLoading('Uji muat', async (upd) => { for (let k = 0; k <= 8; k++) { upd(k / 8, 'Sample ' + k, k, 8); await new Promise((q) => setTimeout(q, 120)); } });
+    await new Promise((q) => setTimeout(q, 500)); const bar = document.querySelector('#top2 .t2-c .ldm');
+    const fr = []; let last = performance.now(); await new Promise((res) => { let n = 0; const f = (t) => { fr.push(t - last); last = t; TL.v2Scroll(n % 20 < 10 ? 5 : -5); if (++n < 40) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
+    await run; fr.shift(); return { bar: !!bar, long: fr.filter((x) => x > 60).length }; });
+  ok(r.bar && r.long === 0, `loading shows its progress under the transport and the arrangement keeps scrolling (${r.long} long frames)`); }
 ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.slice(0, 2).join(' | ') : ''));
 await b.close(); server.close();
 console.log(bad ? `\n${bad} FAILED` : '\nMOBILEDAW 2 OK'); process.exit(bad ? 1 : 0);
