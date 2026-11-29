@@ -144,7 +144,7 @@ function ghostList(k) {
     for (const oc of t.clips) {
       if (oc === c || !oc.notes || oc.muted || oc.start > a1 || oc.start + oc.len < a0) continue;
       const f = []; P.clipNoteEvents(oc, 'midi', f);
-      for (let j = 0; j < f.length; j += 5) list.push({ a: f[j], d: f[j + 1], p: f[j + 2] });
+      const col = /^#[0-9a-f]{6}$/i.test(t.color || '') ? t.color : null; for (let j = 0; j < f.length; j += 5) list.push({ a: f[j], d: f[j + 1], p: f[j + 2], color: col });
     }
   });
   ghostCache = { id: c.id, list };
@@ -190,11 +190,12 @@ function drawRoll(t, c) {
   if (tsel) { ctx.fillStyle = 'rgba(120,182,230,.18)'; ctx.fillRect(px(tsel.a), RULER, px(tsel.b) - px(tsel.a), gb - RULER); }
   if (prefs.ghostNotes !== false) {                               // Ghost Notes: notes of the other synth clips playing at the same time, for reference
     const G = ghostList(cur()), lp0 = winOf(c).lp;
-    ctx.fillStyle = 'rgba(200,200,215,.16)'; ctx.strokeStyle = 'rgba(200,200,215,.34)'; ctx.lineWidth = 1;
+    // ghost notes (FL Studio Mobile): the other clips' notes as dim boxes in their own track's colour, no edge
+    ctx.lineWidth = 1;
     for (const q of G) {
       const x = px(q.a - c.start + lp0), w = Math.max(3, q.d * v.ppt), y = py(q.p) - v.keyH;
       if (x + w < KEYS || x > W || y > gb || y + v.keyH < RULER || (foldRows && rI(q.p) >= foldRows.length)) continue;
-      ctx.fillRect(x, y + 2, w - 1, v.keyH - 3); ctx.strokeRect(x + 0.5, y + 2.5, w - 2, v.keyH - 4);
+      ctx.fillStyle = q.color ? q.color + '38' : 'rgba(200,200,215,.18)'; ctx.fillRect(Math.round(x), Math.round(y + 1), Math.max(2, Math.round(w) - 1), Math.round(v.keyH - 1));
     }
   }
   const nInk = ink(t.color) === '#141414' ? 'rgba(14,14,18,.82)' : 'rgba(255,255,255,.9)', mv = multiVoc(t);
@@ -203,9 +204,9 @@ function drawRoll(t, c) {
     const x = px(n.t), w = Math.max(3, n.d * v.ppt), y = py(n.p) - v.keyH;
     if (x + w < KEYS || x > W || y > gb || y + v.keyH < RULER) continue;
     const s = sel.has(n), nc = noteHex(t, n);
-    ctx.fillStyle = velCol(nc, n.v, s); ctx.beginPath(); ctx.roundRect(x, y + 1.5, w - 1, v.keyH - 2, Math.min(5, w / 3)); ctx.fill();
-    { const gl = ctx.createLinearGradient(0, y + 1.5, 0, y + v.keyH); gl.addColorStop(0, 'rgba(255,255,255,.22)'); gl.addColorStop(0.45, 'rgba(255,255,255,0)'); gl.addColorStop(1, 'rgba(0,0,0,.12)'); ctx.fillStyle = gl; ctx.fill(); }   // MobileDAW 2: a soft light from above, not flat
-    ctx.strokeStyle = s ? C('#ffffff') : shadeC(nc, 0.55); ctx.lineWidth = s ? 2 : 1; ctx.beginPath(); ctx.roundRect(x + 0.5, y + 2, w - 2, v.keyH - 3, Math.min(5, w / 3)); ctx.stroke();   // flat note, hairline outline (Live: no bevel)
+    // a plain box (Live clip style): the velocity colour, a 1 px darker edge, a white frame when picked; no light, no bevel
+    ctx.fillStyle = velCol(nc, n.v, s); ctx.fillRect(Math.round(x), Math.round(y + 1), Math.max(2, Math.round(w) - 1), Math.round(v.keyH - 1));
+    ctx.strokeStyle = s ? C('#ffffff') : shadeC(nc, 0.5); ctx.lineWidth = s ? 2 : 1; ctx.strokeRect(Math.round(x) + (s ? 1 : 0.5), Math.round(y + 1) + (s ? 1 : 0.5), Math.max(1, Math.round(w) - 1 - (s ? 2 : 1)), Math.round(v.keyH - 1) - (s ? 2 : 1));
     if (w > 16 && (s || w > 30)) { ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(x + w - 5, y + 4, 2, Math.max(2, v.keyH - 7)); }   // right edge: resize grip, kept for touch
     if (n.sl) { ctx.strokeStyle = nInk; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x + 2, y + v.keyH - 1); ctx.lineTo(x + Math.min(w - 3, v.keyH * 1.6), y + 3); ctx.stroke(); }   // slide note: a rising stroke (glide)
     if (w > 34 && v.keyH >= 13) { ctx.fillStyle = mv ? 'rgba(14,14,18,.85)' : nInk; ctx.fillText((n.sl ? '\u2197 ' : '') + (mv ? vocName(t, n.img || 0) + ' \u00b7 ' : '') + pName(n.p), x + 4 + (n.sl ? 4 : 0), y + v.keyH / 2 + 1, w - 9); }
@@ -368,12 +369,8 @@ function drawSteps(t, c) {
       if (x > W) break; if (x + sv.stepW < LANE_HEAD) continue;
       const hit = s < steps ? byRow[r].find((q) => Math.abs(q.t - s * STEP) < STEP / 2) : null, odd = Math.floor(s / SPBT) % 2;
       ctx.fillStyle = hit ? velCol(t.color, hit.v, false) : s < steps ? (odd ? C('#36363b') : C('#2d2d31')) : (odd ? C('#262629') : C('#222225'));
-      ctx.beginPath(); ctx.roundRect(x + 2, y + 2, sv.stepW - 4, sv.rowH - 4, 7); ctx.fill();
-      if (hit) {   // MobileDAW 2: a lit step stands out (light from above, a darker foot)
-        const gl = ctx.createLinearGradient(0, y + 2, 0, y + sv.rowH - 2); gl.addColorStop(0, 'rgba(255,255,255,.28)'); gl.addColorStop(0.5, 'rgba(255,255,255,0)'); gl.addColorStop(1, 'rgba(0,0,0,.18)'); ctx.fillStyle = gl; ctx.fill();
-      } else if (s < steps) {   // an empty step sits a little into the panel
-        ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + 8, y + 2.5); ctx.lineTo(x + sv.stepW - 8, y + 2.5); ctx.stroke();
-      }
+      ctx.beginPath(); ctx.roundRect(x + 2, y + 2, sv.stepW - 4, sv.rowH - 4, 3); ctx.fill();   // a plain box, as a note (no light, no bevel)
+      if (hit) { ctx.strokeStyle = shadeC(t.color, 0.5); ctx.lineWidth = 1; ctx.stroke(); }
       if (hit) { const ly = Math.round(y + 6 + (1 - Math.min(1, hit.v)) * (sv.rowH - 14)); ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(x + 6, ly, sv.stepW - 12, 2); }   // the velocity line (high = near the top)
       if (hit) { if (hit.rpt > 1 && sv.stepW >= 16) { const q = hit.rpt, bw = (sv.stepW - 6) / q; ctx.fillStyle = 'rgba(0,0,0,.45)'; for (let k = 1; k < q; k++) ctx.fillRect(Math.round(x + 3 + k * bw), y + sv.rowH - 7, 1, 4); } }   // note repeat: ticks along the cell bottom
     }
@@ -607,12 +604,19 @@ function transform(tool) {
 function bump(o, x, y) {
   bar([{ label: '\u22121', keep: true, fn: () => o.shift(-1) }, { label: '+1', keep: true, fn: () => o.shift(1) }, { label: 'Selesai', fn: () => {} }], x, y);
 }
+// the note buttons, drawn as the arrangement's clip buttons (small round icons)
+const BIC = {
+  copy: '<rect x="8" y="8" width="11.5" height="11.5" rx="2"/><path d="M5 15.5V6.5A1.5 1.5 0 0 1 6.5 5H15"/>',
+  trash: '<path d="M5 7h14M10 7V4.8h4V7M7 7l1 12.5h8L17 7"/>',
+  snap: '<path d="M5 4v16M19 4v16"/><path d="M8 12h8M13.5 9.5 16 12l-2.5 2.5M10.5 9.5 8 12l2.5 2.5"/>',
+  more: '<circle cx="6" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
+};
 function noteBar(n, x, y) {
   if (!sel.size) return;
   const o = ops(), r = canvas.getBoundingClientRect(), ax = r.left + x, ay = r.top + y;
   bar([
-    { label: 'Salin', fn: o.copy }, { label: 'Hapus', fn: o.del }, { label: 'Snap', fn: o.snap },
-    { label: 'Lainnya', keep: true, fn: () => moreGrid([   // MobileDAW 2: the FL Studio Mobile More... set as a panel, the transpose stepper on the right
+    { label: 'Salin', ic: BIC.copy, fn: o.copy }, { label: 'Hapus', ic: BIC.trash, fn: o.del }, { label: 'Snap', ic: BIC.snap, fn: o.snap },
+    { label: 'Lainnya', ic: BIC.more, keep: true, fn: () => moreGrid([   // MobileDAW 2: the FL Studio Mobile More... set as a panel, the transpose stepper on the right
       [{ label: 'Legato', fn: o.legato }, { label: 'Snap ke skala', fn: o.scale }, { label: 'Tebak skala\u2026', fn: () => guessMenu(selNotes(), ax, ay) }, { label: 'Humanize', fn: o.humanize },
         { label: 'Double up', fn: () => o.double(1) }, { label: 'Double down', fn: () => o.double(-1) }, { label: 'Toggle slide', dim: !(P.state.tracks[cur().track] && P.state.tracks[cur().track].kind === 'midi'), fn: o.slide }],
       [...[['1/16', 240], ['1/8', 480], ['1/4', 960], ['1/2', 1920], ['1/1', 3840]].map(([l, d]) => ({ label: 'Panjang ' + l, fn: () => o.length(d) })),
@@ -1094,6 +1098,7 @@ function closePad() { padSel = -1; syncSide(); invalidate(); }
 const PANEL_KEY = 'mobiledaw2.clipPanel';
 let panelOpen = (() => { try { const x = localStorage.getItem(PANEL_KEY); return x === null ? null : x === '1'; } catch (_) { return null; } })();
 const panelShown = () => (panelOpen === null ? !root || root.clientWidth >= 640 : panelOpen);   // automatic until the user opens / closes it
+if (typeof window !== 'undefined') window.addEventListener('ae-props', () => setPanel(true));   // the audio editor's info chips open the clip's controls
 function setPanel(on) { panelOpen = on; try { localStorage.setItem(PANEL_KEY, on ? '1' : '0'); } catch (_) { /* storage unavailable */ } buildProps(); fit(); }
 let numDrag = false;                                           // a number box is being dragged: the panel is not rebuilt under the finger
 function numBox(o) {

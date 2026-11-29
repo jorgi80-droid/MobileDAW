@@ -44,30 +44,30 @@ function strip(i) {
   const scale = h('div', { class: 'm2-scale', 'aria-hidden': 'true' }, ...[6, 0, -6, -12, -24, -48].map((db) => h('span', { style: `--u:${Math.sqrt(clamp(Math.pow(10, db / 20) / VMAX, 0, 1)).toFixed(4)}` }, db > 0 ? '+' + db : String(db))));
   const fad = h('div', { class: 'm2-fad', 'aria-label': 'Volume' }, h('i', { class: 'trk' }), h('i', { class: 'fill' }), h('em'));
   // the gain meter: two channel slots always visible, the level, a falling peak line and a clip light
-  const met = h('div', { class: 'm2-met' }, h('span', { class: 'ch' }, h('i'), h('b')), h('span', { class: 'ch' }, h('i'), h('b')), h('em', { class: 'clip' })), db = h('div', { class: 'm2-db' });
-  // pan: a small horizontal slider, centre = C
-  const pan = h('div', { class: 'm2-pan2', 'aria-label': 'Pan' }, h('i', { class: 'mid' }), h('i', { class: 'val' }), h('em')), pv = h('span', { class: 'm2-pv' });
+  const met = h('div', { class: 'm2-met' }, h('span', { class: 'ch' }, h('i'), h('b')), h('span', { class: 'ch' }, h('i'), h('b')), h('em', { class: 'clip' })), db = h('div', { class: 'm2-db' }), pkv = h('div', { class: 'm2-pkv', title: 'Puncak level (dBFS)' }, '-\u221e');
+  // pan: the same ring knob as the track header (drag sideways, double tap = centre), its value beside it
+  const pan = h('div', { class: 'm2-pan u2ring', 'aria-label': 'Pan' }, h('i')), pv = h('span', { class: 'm2-pv' });
   const on = h('button', { class: 'm2-b m2-m', 'aria-label': 'Mute' }, 'M'), solo = h('button', { class: 'm2-b m2-s', 'aria-label': 'Solo' }, 'S'), rec = h('button', { class: 'm2-b m2-r', 'aria-label': 'Rekam' }, h('i'));
   const el = h('div', { class: 'm2-strip' + (isT ? '' : ' bus') },
     h('div', { class: 'm2-head' }, ic, name),
-    h('div', { class: 'm2-mid' }, scale, fad, met), db,
-    h('div', { class: 'm2-panrow' }, pan, pv),
+    h('div', { class: 'm2-mid' }, scale, fad, met), h('div', { class: 'm2-read' }, db, pkv),
+    h('div', { class: 'm2-panrow' }, h('span', { class: 'm2-lbl' }, 'Pan'), pan, pv),
     h('div', { class: 'm2-row' }, ...(isT ? [on, solo, rec] : [h('span', { class: 'm2-out' }, i === MASTER ? 'Output' : 'Return')])));
   el.style.setProperty('--tc', colorOf(i));
   drag(fad, 'y', () => Math.sqrt(clamp(P.tr(i).vol / VMAX, 0, 1)), (u) => { P.setVol(i, u * u * VMAX); paint(s); }, () => { P.setVol(i, 1); paint(s); }, () => Math.max(60, fad.clientHeight - 20));
-  drag(pan, 'x', () => (clamp(P.tr(i).pan || 0, -1, 1) + 1) / 2, (u) => { P.setPan(i, Math.round((u * 2 - 1) * 100) / 100); paint(s); }, () => { P.setPan(i, 0); paint(s); }, () => Math.max(50, pan.clientWidth));
+  drag(pan, 'x', () => (clamp(P.tr(i).pan || 0, -1, 1) + 1) / 2, (u) => { P.setPan(i, Math.round((u * 2 - 1) * 100) / 100); paint(s); }, () => { P.setPan(i, 0); paint(s); }, () => 120);
   on.onclick = () => { P.toggleMute(i); paint(s); };
   solo.onclick = () => { P.toggleSolo(i); paint(s); };
   rec.onclick = () => { P.toggleArm(i); paint(s); };
   name.onclick = () => { P.selectTrack(i); if (isT) routeMenu(i, name.getBoundingClientRect()); };
-  const s = { i, el, name, fad, met, db, pan, pv, on, solo, rec, kindB: ic, lv: [0, 0] };
+  const s = { i, el, name, fad, met, db, pkv, pan, pv, on, solo, rec, kindB: ic, lv: [0, 0], pkDb: -Infinity, pkT: 0 };
   paint(s); return s;
 }
 function paint(s) {
   const t = P.tr(s.i); if (!t) return;
   if (s.name.textContent !== nameOf(s.i)) s.name.textContent = nameOf(s.i);
   const u = Math.sqrt(clamp(t.vol / VMAX, 0, 1)); s.fad.style.setProperty('--u', u.toFixed(4)); s.db.textContent = dbTxt(t.vol);
-  const pn = clamp(t.pan || 0, -1, 1); s.pan.style.setProperty('--p', ((pn + 1) / 2).toFixed(4)); const pr = Math.round(pn * 50); s.pv.textContent = pr === 0 ? 'C' : Math.abs(pr) + (pr < 0 ? 'L' : 'R');
+  const pn = clamp(t.pan || 0, -1, 1); s.pan.style.setProperty('--a', (pn * 135).toFixed(1) + 'deg'); const pr = Math.round(pn * 50); s.pv.textContent = pr === 0 ? 'C' : Math.abs(pr) + (pr < 0 ? 'L' : 'R');
   s.on.classList.toggle('on', !!t.mute); s.solo.classList.toggle('on', !!t.solo);
   if (s.i < MASTER) { const can = ['audio', 'midi', 'drum'].includes(t.kind); s.rec.classList.toggle('on', !!t.arm); s.rec.disabled = !can; }
   s.el.classList.toggle('sel', state.sel.track === s.i); s.el.classList.toggle('muted', !!t.mute);
@@ -92,6 +92,11 @@ export function frame() {
       if (bar.style.height !== hgt) bar.style.height = hgt; if (pk.style.bottom !== pkb) pk.style.bottom = pkb; pk.style.opacity = s.pk[ch] > 0.02 ? '1' : '0';
     }
     s.met.lastChild.classList.toggle('on', now - s.clip < 1500);
+    { // the peak level in dB, held 1.5 s (tap the meter's number to see what the track really reaches)
+      const lv = Math.max(state.meters[s.i * 2] || 0, state.meters[s.i * 2 + 1] || 0) / 1000, d = lv > 1e-5 ? 20 * Math.log10(lv) : -Infinity;
+      if (d >= s.pkDb || now - s.pkT > 1500) { s.pkDb = d; s.pkT = now; }
+      const tx = s.pkDb > -90 ? (s.pkDb > 0 ? '+' : '') + s.pkDb.toFixed(1) : '-\u221e'; if (s.pkv.textContent !== tx) { s.pkv.textContent = tx; s.pkv.classList.toggle('hot', s.pkDb > -1); }
+    }
   }
 }
 export function show(on) { if (root) { root.hidden = !on; if (on) update(); } }

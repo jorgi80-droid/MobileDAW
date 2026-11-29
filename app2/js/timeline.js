@@ -27,7 +27,8 @@ const { state, PPQ, SWATCHES } = P;
 let HEAD = 140;                                                 // header width: prefs.headW (drag the header's left edge), else chosen from the canvas width
 const OV = 0, RULER = 38, MROW = 12, LT = 21;   // Live 12 order: the beat-time ruler (bar numbers) on top [0, LT), the scrub area with the locators and the loop brace under it [LT, RULER)
 let BOT = 19; const HANDLE = 18, TH = 20, METW = 9;   // top ruler (locators + beats) / bottom time ruler / header title bar / meter strip
-const FOLD_H = 24, MIN_ROW = 52, ADD_H = 44, XROW_H = 26;                // folded row (title bar only) / smallest open row (title + buttons) / "+" row / Master + FX rows (thin, as Live's return / main rows)
+const FOLD_H = 24, MIN_ROW = 52, ADD_H = 44, XROW_H0 = 26;                // folded row (title bar only) / smallest open row (title + buttons) / "+" row / Master + FX rows (thin, as Live's return / main rows)
+const xrowH = () => (V2 ? 46 : XROW_H0);   // MobileDAW 2: Master / FX rows as tall as a short track, so their header carries the same controls
 export const view = { x0: 0, ppt: 0.06, y0: 0, rowH: 60 };   // 60: the three header rows (buttons, volume + pan, sends + output) fit with their borders
 let CW = 0;                                                    // width of the clip area = canvas width - HEAD
 const sn = (n, f) => ({ 0: n, get 1() { return f(); } });   // snap values are read live: BAR / BEAT change with the time signature
@@ -128,13 +129,13 @@ function subHdr(i, k) { const y = rowY(i) + rhMain(i) + k * SUBH(), h = SUBH(), 
 // Live 12: under the tracks the "Drop Files and Devices Here" area stretches over the free room and the Master / effect-track rows sit at the
 // bottom of the lanes (no empty band below them). On screen: tracks, then the "+" row (index nn), then the Master / FX rows (indices n .. nn-1).
 const tracksH = () => { let y = 0; for (let k = 0; k < state.tracks.length; k++) y += rh(k); return y; };
-const addH = () => Math.max(ADD_H, Math.floor(LANE_B() - RULER - tracksH() - nX() * XROW_H));
-const rh = (i) => { const n = state.tracks.length; if (i >= n) return i >= n + nX() ? (i === n + nX() ? addH() : ADD_H) : XROW_H; const t = state.tracks[i], a = fh.size ? fh.get(t.id) : undefined; return a !== undefined ? a : rowTarget(t); };
+const addH = () => Math.max(ADD_H, Math.floor(LANE_B() - RULER - tracksH() - nX() * xrowH()));
+const rh = (i) => { const n = state.tracks.length; if (i >= n) return i >= n + nX() ? (i === n + nX() ? addH() : ADD_H) : xrowH(); const t = state.tracks[i], a = fh.size ? fh.get(t.id) : undefined; return a !== undefined ? a : rowTarget(t); };
 function rowY(i) {
   const n = state.tracks.length, nn = n + nX(); let y = RULER - view.y0;
   if (i <= n) { for (let k = 0; k < i; k++) y += rh(k); return i === n ? y + addH() : y; }
   y += tracksH(); if (i === nn) return y;
-  return i < nn ? y + addH() + (i - n) * XROW_H : y + addH() + nX() * XROW_H;
+  return i < nn ? y + addH() + (i - n) * xrowH() : y + addH() + nX() * xrowH();
 }
 function visRows() {                                    // rows on screen: visible tracks, then the Master / FX rows and the "+" row (not in index order on screen)
   const n = state.tracks.length, nn = n + nX(), LB = LANE_B(), out = [], b = rowAt(LB);
@@ -345,7 +346,8 @@ function drawClip(t, c, y, hh) {
   }
   if (isSel) {
     ctx.strokeStyle = shade(t.color, 0.6); ctx.lineWidth = 1; ctx.strokeRect(Math.round(x) + 0.5, y0 + 0.5, Math.max(0, Math.round(w) - 1), h0 - 1);   // selected: one crisp 1 px edge (owner: thinner)
-    if (V2) { ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 2; ctx.strokeRect(Math.round(x) + 1, y0 + 1, Math.max(0, Math.round(w) - 2), h0 - 2); }   // MobileDAW 2: the selected clip framed in white (Live's light edge, a little stronger for touch)
+    if (V2) { ctx.fillStyle = 'rgba(255,255,255,.16)'; ctx.fillRect(Math.round(x), y0, Math.max(0, Math.round(w)), h0);   // MobileDAW 2: the picked clip lit up and framed
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(Math.round(x) + 1, y0 + 1, Math.max(0, Math.round(w) - 2), h0 - 2); }   // MobileDAW 2: the selected clip framed in white (Live's light edge, a little stronger for touch)
     if (!V2 && tall && w > 44 && !msel.size) { const mx = Math.min(x + w, CW) - 12, my = y0 + hd / 2; ctx.fillStyle = shade(t.color, 0.75); for (const d of [-4, 0, 4]) { ctx.beginPath(); ctx.arc(mx + d, my, 1.3, 0, 6.2832); ctx.fill(); } }   // ⋯ : the clip's context menu
     const hl = Math.min(26, h0 - hd - 10), hy = y0 + hd + (h0 - hd - hl) / 2, st = stretchMode && t.kind === 'audio';   // edge grips for touch: pills on both ends
     if (hl > 6 && w > 26 && st) { ctx.fillStyle = C('#ffa722'); ctx.fillRect(x + w - 6, hy, 3, hl); }   // the stretch mode's mark (the handles are drawn by drawHandles)
@@ -1225,7 +1227,7 @@ function updateBar() {
   prune();
   const L = selList(), n = L.length;
   selbar.classList.toggle('open', n > 0);
-  selbar.querySelector('.cnt').textContent = n + ' klip';
+  selbar.querySelector('.cnt').textContent = String(n);
   for (const b of selbar.querySelectorAll('[data-need]')) b.disabled = b.dataset.need === 'sel' ? !n : b.dataset.need === 'one' ? n !== 1 : !clipM;
   selW = n ? selbar.offsetWidth : 0;
   if (n) placeBar();
@@ -1330,9 +1332,9 @@ function selMute() {
 function groupMenu(btn) {                                            // the commands for the picked clips (one place, as the single-clip menu)
   const r = btn.getBoundingClientRect(), L = selList(), allMuted = L.length && L.every(({ c }) => c.muted);
   menu([
-    { label: 'Copy', fn: selCopy }, { label: 'Duplicate', fn: selDup }, { label: 'Combine', fn: selCombine }, { label: 'Delete', fn: selDelete },
+    { label: 'Salin', fn: selCopy }, { label: 'Gandakan', fn: selDup }, { label: 'Gabung', fn: selCombine }, { label: 'Hapus', fn: selDelete },
     { sep: true },
-    { label: allMuted ? 'Activate Clips' : 'Deactivate Clips', fn: selMute }, { label: 'Select All', fn: selAll }, { label: 'Deselect', fn: clearSel },
+    { label: allMuted ? 'Aktifkan klip' : 'Nonaktifkan klip', fn: selMute }, { label: 'Pilih semua', fn: selAll }, { label: 'Batal pilih', fn: clearSel },
   ], r.left, r.bottom + 2);
 }
 function selCombine() {                                                     // v66: FL Studio Mobile "Combine"
@@ -1344,12 +1346,25 @@ function selCombine() {                                                     // v
   if (r.error) return toast(r.error);
   msel.clear(); msel.add(r.id); updateBar(); invalidate(); toast(`${L.length} klip digabung jadi satu.`);
 }
+// the multi-selection bar: the group's commands straight away as small round buttons (copy, duplicate, paste, combine, delete),
+// the count, and ⋯ for the rest (mute, select all, deselect)
+const SB_IC = {
+  copy: '<rect x="8" y="8" width="11.5" height="11.5" rx="2"/><path d="M5 15.5V6.5A1.5 1.5 0 0 1 6.5 5H15"/>',
+  dup: '<rect x="3.5" y="6" width="8" height="12" rx="1.6"/><rect x="12.5" y="6" width="8" height="12" rx="1.6" stroke-dasharray="2.2 1.8"/><path d="M16.5 10v4M14.5 12h4"/>',
+  paste: '<rect x="5" y="4.5" width="14" height="16" rx="2"/><path d="M9 4.5V3h6v1.5"/><path d="M9 11h6M9 15h4"/>',
+  join: '<rect x="3.5" y="7" width="7" height="10" rx="1.5"/><rect x="13.5" y="7" width="7" height="10" rx="1.5"/><path d="M10.5 12h3"/>',
+  trash: '<path d="M5 7h14M10 7V4.8h4V7M7 7l1 12.5h8L17 7"/>',
+  more: '<circle cx="6" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
+};
 function buildSelBar(host) {
   selbar = document.createElement('div'); selbar.className = 'selbar bar';
-  const mk = (a, label, fn, need) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'b'; b.dataset.a = a; if (need) b.dataset.need = need; b.textContent = label; b.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); b.addEventListener('pointerdown', (e) => e.stopPropagation()); return b; };
-  const cnt = document.createElement('span'); cnt.className = 'cnt'; cnt.hidden = true;
-  const more = mk('menu', '\u22EF', () => groupMenu(more), 'sel'); cnt.hidden = false;
-  selbar.append(cnt, more);                                          // only the count + ⋯: every group command lives in one menu
+  const mk = (a, ic, label, fn, need) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'b rb'; b.dataset.a = a; if (need) b.dataset.need = need;
+    b.setAttribute('aria-label', label); b.title = label; b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + SB_IC[ic] + '</svg><span>' + label + '</span>';
+    b.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); b.addEventListener('pointerdown', (e) => e.stopPropagation()); return b; };
+  const cnt = document.createElement('span'); cnt.className = 'cnt';
+  const more = mk('menu', 'more', 'Lainnya', () => groupMenu(more), 'sel');
+  selbar.append(cnt, mk('copy', 'copy', 'Salin', selCopy, 'sel'), mk('dup', 'dup', 'Gandakan', selDup, 'sel'), mk('paste', 'paste', 'Tempel', selPaste, 'clip'),
+    mk('join', 'join', 'Gabung', selCombine, 'sel'), mk('del', 'trash', 'Hapus', selDelete, 'sel'), more);
   host.append(selbar); updateBar();
 }
 // double tap on empty space (FL Studio Mobile): a 1-bar clip starting at the bar under the finger, shortened so it never runs into the
@@ -1433,7 +1448,7 @@ export function sigDialog(bar) {
 let drag = null;
 const CLIP_EDITS = new Set(['move', 'resize', 'resizeL', 'stretch', 'gmove', 'gresize', 'fadeIn', 'fadeOut']);   // drags that took a checkpoint
 // the arrangement's grid menu as Live's (Snap to Grid, Adaptive Grid widths, Fixed Grid, Narrow / Widen, Triplet Grid, zoom to fit)
-function fitHeight() { const avail = LANE_B() - RULER - ADD_H - nX() * XROW_H, used = tracksH(); if (used > 0) { for (const tr of state.tracks) animRow(tr); view.rowH = clamp(view.rowH * avail / used, 30, ROW_MAX); view.y0 = 0; clampView(); invalidate(); } }
+function fitHeight() { const avail = LANE_B() - RULER - ADD_H - nX() * xrowH(), used = tracksH(); if (used > 0) { for (const tr of state.tracks) animRow(tr); view.rowH = clamp(view.rowH * avail / used, 30, ROW_MAX); view.y0 = 0; clampView(); invalidate(); } }
 function gridMenu() {
   const set = (k) => { cfg.snap = k; invalidate(); }, fi = FIXED.findIndex(([k]) => k === cfg.snap);
   const step = (d) => { const i = fi >= 0 ? fi : FIXED.findIndex(([k]) => SNAPS[k][1] <= (snapTicks() || BAR)); const j = clamp((i < 0 ? 3 : i) + d, 0, FIXED.length - 1); set(FIXED[j][0]); };
@@ -1819,3 +1834,7 @@ export const v2CanCombine = (i, c) => !!(c.notes && nextClip(i, c));
 export function v2Combine(i, c) { combineNext(i, c); }
 export function v2Mute(i, c) { checkpoint(); P.setClipsMuted([{ i, c }], !c.muted); invalidate(); }
 export function v2Rename(i, c) { renameClip(i, c); }
+// pick clips by id (a script / test; the finger uses long press and the rubber band), clear the pick
+export function v2SelectClips(ids) { msel.clear(); for (const id of ids) msel.add(id); updateBar(); invalidate(); }
+export function v2ClearSel() { clearSel(); }
+export const v2SelN = () => msel.size;   // how many clips are picked (the single-clip buttons step aside while a group is picked)

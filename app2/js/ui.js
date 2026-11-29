@@ -127,7 +127,11 @@ function swipeItem(el, it, close) {
 export function bar(items, x, y) {
   const node = h('div', { class: 'bar' });
   let close;
-  for (const it of items) node.append(h('button', { class: 'b', onclick: () => { if (!armed(node)) return; if (it.keep !== true) close(); it.fn(); } }, it.label));
+  for (const it of items) {   // it.ic (svg inner markup): a small round icon button, the label as its name
+    const b = h('button', { class: 'b' + (it.ic ? ' rb' : ''), 'aria-label': it.label, title: it.label, onclick: () => { if (!armed(node)) return; if (it.keep !== true) close(); it.fn(); } });
+    if (it.ic) b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + it.ic + '</svg>'; else b.textContent = it.label;
+    node.append(b);
+  }
   close = floating(node, x, y);
   return close;
 }

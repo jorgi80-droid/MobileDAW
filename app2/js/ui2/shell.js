@@ -74,13 +74,14 @@ let bar, el = {};
 //   top:    menu + song name + undo / redo  |  back to start, record, play + the clock  |  Snap, Loop, Ikuti, metronome, BPM, save
 //   bottom: + Track  |  the views (Aransemen, Mixer, Rack, Suara, Keys), equal widths  |  CPU
 // Nothing sits over the ruler or the clips (the clip tools are a rail at the right edge of the lanes).
+let tools_save_slot = null;
 function buildBar() {
   const top = h('header', { id: 'top2' });
   const L = h('div', { class: 't2-l' }), M = h('div', { class: 't2-c' }), R = h('div', { class: 't2-r' });
   logo = btn('ic', IC.menu, '', 'Menu utama'); logo.id = 'logo2';
   title = h('button', { id: 'title2', 'aria-label': 'Nama lagu' }, h('b', null, ''), h('span', null, 'Lagu'));
   el.undo = btn('ic', IC.undo, '', 'Urungkan'); el.redo = btn('ic', IC.redo, '', 'Ulangi');
-  L.append(logo, title, h('i', { class: 'sep' }), el.undo, el.redo);
+  L.append(tools_save_slot = h('span', { class: 'qs-slot' }), title, h('i', { class: 'sep' }), el.undo, el.redo);   // quick save at the top left, the menu at the top right
   el.rew = btn('tp', IC.rew, '', 'Kembali ke awal'); el.rec = btn('tp rec', IC.rec, '', 'Rekam'); el.play = btn('tp play', IC.play, '', 'Play / pause');
   el.clock = h('button', { class: 'clock', 'aria-label': 'Posisi' }, h('b', null, '1.1.1'), h('span', null, '0:00'));
   M.append(h('div', { class: 'tpill' }, el.rew, el.rec, el.play), el.clock);
@@ -88,7 +89,7 @@ function buildBar() {
   tools = { snap: pill(IC.magnet, 'Snap', 'Snap ke grid'), loop: pill(IC.loop, 'Loop', 'LOOP'), follow: pill(IC.follow, 'Ikuti', 'Ikuti playhead'), save: btn('ic save', IC.save, '', 'Simpan') };
   el.metro = pill(IC.metro, '', 'Metronom');
   el.bpm = h('button', { class: 'u2b bpm', 'aria-label': 'Tempo' }, h('b', null, '120'), h('span', { class: 'lb' }, 'BPM'));
-  R.append(h('div', { class: 'tg' }, tools.loop, tools.follow, el.metro), el.bpm, tools.save);   // Snap sits in the corner above the track column (buildCol)
+  R.append(h('div', { class: 'tg' }, tools.loop, tools.follow, el.metro), el.bpm, logo); tools_save_slot.replaceWith(tools.save);   // Snap sits in the corner above the track column (buildCol)
   top.append(L, M, R);
   $('#app').insertBefore(top, $('#body'));
 
@@ -212,6 +213,14 @@ function rowEl(kind, i) {
     holdTap(name, () => P.selectTrack(r._i), () => { const b = name.getBoundingClientRect(); TL.v2HeadMenu(r._i, b.left + 20, b.bottom); });
     dragVal(pan, 'x', () => (clamp(state.tracks[r._i].pan, -1, 1) + 1) / 2, (u) => P.setPan(r._i, Math.round((u * 2 - 1) * 100) / 100), () => P.setPan(r._i, 0));
   }
+  if (kind === 'x') {   // Master / FX track: the same header as a track (name, pan ring, volume fader, level), no mute / solo / record
+    const name = h('button', { class: 'tc-name' }), pan = h('div', { class: 'tc-pan tc-ring', 'aria-label': 'Pan' }, h('i')), vol = h('div', { class: 'tc-vol', 'aria-label': 'Volume' }, h('i'), h('em')), db = h('span', { class: 'db' });
+    name.append(h('span', { class: 'nm' }), h('span', { class: 'tc-bs' }, pan)); r.append(name, h('div', { class: 'tc-ctl' }, vol, db));
+    const S = () => P.tr(r._strip) || { vol: 1, pan: 0 };
+    dragVal(vol, 'x', () => Math.sqrt(clamp(S().vol / VMAX, 0, 1)), (u) => P.setVol(r._strip, u * u * VMAX), () => P.setVol(r._strip, 1));
+    dragVal(pan, 'x', () => (clamp(S().pan || 0, -1, 1) + 1) / 2, (u) => P.setPan(r._strip, Math.round((u * 2 - 1) * 100) / 100), () => P.setPan(r._strip, 0));
+    holdTap(name, () => P.selectTrack(r._strip), () => { const b = name.getBoundingClientRect(); TL.v2XHeadMenu(r._i, b.left + 20, b.bottom); });
+  }
   // the tile: tap = widen / narrow the column (and select the track), long press = the track menu
   tile.addEventListener('click', (e) => { const f = e.target.closest && e.target.closest('.tc-fold'); if (!f) return; e.stopPropagation(); e.preventDefault(); if (r._kind === 'trk') { TL.v2Fold(r._i); colSig = ''; } }, true);
   holdTap(tile, () => {
@@ -242,7 +251,7 @@ function syncCol() {
   topEl.style.height = g.ruler + 'px'; col.style.setProperty('--tc-top', g.ruler + 'px');
   const parts = [wide(), state.sel.track];
   for (let i = 0; i < n; i++) { const t = state.tracks[i]; parts.push(t.id, t.kind, t.name, t.color, t.mute, t.solo, !!t.arm, Math.round(t.vol * 100), Math.round(t.pan * 100), !!t.fold); }
-  for (let i = n; i < nn; i++) { const x = TL.v2XRow(i); parts.push(x.name, x.color); }
+  for (let i = n; i < nn; i++) { const x = TL.v2XRow(i), q = P.tr(x.strip) || {}; parts.push(x.name, x.color, Math.round((q.vol ?? 1) * 100), Math.round((q.pan || 0) * 100)); }
   const sig = parts.join('|');
   if (sig !== colSig) {
     colSig = sig;
@@ -264,7 +273,10 @@ function syncCol() {
         const pn = Math.round(clamp(t.pan, -1, 1) * 50), pe = r.querySelector('.tc-pan'); pe.style.setProperty('--a', (clamp(t.pan, -1, 1) * 135).toFixed(1) + 'deg'); pe.title = 'Pan ' + (pn === 0 ? 'C' : Math.abs(pn) + (pn < 0 ? 'L' : 'R'));
         tile.setAttribute('aria-label', t.name);
       } else {
-        const x = TL.v2XRow(i); r._strip = x.strip; r.style.setProperty('--tc', x.color); tile.innerHTML = '<span class="tc-nm"></span>'; tile.lastChild.textContent = x.name; r.classList.toggle('sel', state.sel.track === x.strip); r.classList.add('xrow'); tile.setAttribute('aria-label', x.name);
+        const x = TL.v2XRow(i), q = P.tr(x.strip) || { vol: 1, pan: 0 }; r._strip = x.strip; r.style.setProperty('--tc', x.color); tile.innerHTML = '<span class="tc-nm"></span>'; tile.lastChild.textContent = x.name; r.classList.toggle('sel', state.sel.track === x.strip); r.classList.add('xrow'); r.classList.toggle('master', !!x.master); tile.setAttribute('aria-label', x.name);
+        r.querySelector('.tc-name .nm').textContent = x.name;
+        const u = Math.sqrt(clamp((q.vol ?? 1) / VMAX, 0, 1)); r.querySelector('.tc-vol').style.setProperty('--u', u.toFixed(4)); r.querySelector('.tc-ctl .db').textContent = (q.vol ?? 1) > 1e-4 ? (20 * Math.log10(q.vol ?? 1)).toFixed(1) + ' dB' : '-\u221e';
+        const pp = clamp(q.pan || 0, -1, 1), pn = Math.round(pp * 50), pe = r.querySelector('.tc-pan'); pe.style.setProperty('--a', (pp * 135).toFixed(1) + 'deg'); pe.title = 'Pan ' + (pn === 0 ? 'C' : Math.abs(pn) + (pn < 0 ? 'L' : 'R'));
       }
     }
     syncSnap();
@@ -284,13 +296,13 @@ let bub = null, bubEl;
 // Edit (its editor; a double tap does the same), Lainnya = Honeydew's More... (Slice at the playhead, Unlink loop, Combine, Mute / Unmute, Chop...)
 function buildBubbles() {
   bubEl = h('div', { id: 'bub2', hidden: true });
-  const mk = (ic, label, fn) => { const b = btn('bub', ic, label); b.onclick = (e) => { e.stopPropagation(); fn(e); }; return b; };
+  const mk = (ic, label, fn) => { const b = btn('bub', ic, label); b.title = label; b.onclick = (e) => { e.stopPropagation(); fn(e); }; return b; };
   bubEl.append(
-    mk('', 'Salin', () => { const c = cur(); if (c) TL.v2CopyClip(bub.i, c); }),
-    mk('', 'Hapus', () => { const c = cur(); if (!c) return; checkpoint(); P.removeClip(bub.i, c.id); hideBub(); }),
-    mk('', 'Snap', () => { const c = cur(); if (c) TL.v2Snap(bub.i, c); }),
-    mk('', 'Edit', () => { const c = cur(); if (!c) return; hideBub(); api.openEditor(); }),
-    mk('', 'Lainnya', (e) => moreMenu(e)),
+    mk(IC.copy, 'Salin', () => { const c = cur(); if (c) TL.v2CopyClip(bub.i, c); }),
+    mk(IC.trash, 'Hapus', () => { const c = cur(); if (!c) return; checkpoint(); P.removeClip(bub.i, c.id); hideBub(); }),
+    mk(IC.snap, 'Snap', () => { const c = cur(); if (c) TL.v2Snap(bub.i, c); }),
+    mk(IC.edit, 'Edit', () => { const c = cur(); if (!c) return; hideBub(); api.openEditor(); }),
+    mk(IC.more, 'Lainnya', (e) => moreMenu(e)),
   );
   insEl = h('div', { id: 'ins2', hidden: true });
   insEl.append(mk(IC.plus, 'Klip baru', () => { const q = ins; hideIns(); if (q) TL.v2NewClip(q.i, q.tick, q.sub); }), mk(IC.paste, 'Tempel', () => { const q = ins; hideIns(); if (q) TL.v2Paste(q.i, q.tick); }));
@@ -333,7 +345,7 @@ function moreMenu(e) {
 function placeBub() {   // the bubbles float just above the selected clip (below it when there is no room), centred on its visible part
   if (!bub) return;
   const c = cur();
-  if (!c || state.sel.clip !== bub.id || TL.v2Busy() || api.getView() !== 'arr') { if (!c || state.sel.clip !== bub.id) hideBub(); else bubEl.hidden = true; return; }
+  if (!c || state.sel.clip !== bub.id || TL.v2Busy() || api.getView() !== 'arr' || TL.v2SelN()) { if (!c || state.sel.clip !== bub.id) hideBub(); else bubEl.hidden = true; return; }
   const b = TL.v2ClipBox(bub.i, bub.id), g = TL.v2Geom(); if (!b) return hideBub();
   bubEl.hidden = false;
   const off = col ? col.offsetWidth : 0, bw = bubEl.offsetWidth || 260, bh = bubEl.offsetHeight || 46, vx0 = Math.max(0, b.x), vx1 = Math.min(g.W, b.x + b.w);

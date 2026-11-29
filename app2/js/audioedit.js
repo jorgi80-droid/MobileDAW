@@ -376,7 +376,7 @@ export function mount(host) {
   const r = cur(); if (!r) return;
   root = h('div', { style: 'position:absolute;inset:0;display:flex;flex-direction:column' });
   tools = h('div', { class: 'ed-tools' });
-  info = h('div', { class: 'ae-info' });
+  info = h('div', { class: 'ae-info', role: 'button', title: 'Ketuk untuk membuka kontrol klip (gain, pan, warp, fade, loop)', onclick: () => window.dispatchEvent(new Event('ae-props')) });
   stage = h('div', { class: 'cv-wrap', style: 'flex:1;min-height:0' });
   wave = h('canvas', {}); ov = h('canvas', {});
   stage.append(wave, ov); root.append(tools, info, stage);
