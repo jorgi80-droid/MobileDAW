@@ -135,6 +135,11 @@ function barSpans(fn) {                                        // fn(x0, x1, bar
 }
 // ghost notes: every other synth clip's playing notes (absolute ticks, loops and swing included), rebuilt only after a note / clip change
 let ghostCache = null;
+// '#rrggbb' a and b mixed (t = 0 -> a, 1 -> b)
+function mixHex(a, b, t) {
+  const p = (c) => { const m = /^#?([0-9a-f]{6})/i.exec(String(c)); const n = m ? parseInt(m[1], 16) : 0xffffff; return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+  const A = p(a), B = p(b); return '#' + A.map((x, k) => Math.round(x + (B[k] - x) * t).toString(16).padStart(2, '0')).join('');
+}
 function ghostList(k) {
   if (!k) return [];
   if (ghostCache && ghostCache.id === k.clip.id) return ghostCache.list;
@@ -195,7 +200,7 @@ function drawRoll(t, c) {
     for (const q of G) {
       const x = px(q.a - c.start + lp0), w = Math.max(3, q.d * v.ppt), y = py(q.p) - v.keyH;
       if (x + w < KEYS || x > W || y > gb || y + v.keyH < RULER || (foldRows && rI(q.p) >= foldRows.length)) continue;
-      ctx.fillStyle = q.color ? q.color + '38' : 'rgba(200,200,215,.18)'; ctx.fillRect(Math.round(x), Math.round(y + 1), Math.max(2, Math.round(w) - 1), Math.round(v.keyH - 1));
+      ctx.fillStyle = q.color ? q.color + '33' : 'rgba(200,200,215,.2)'; ctx.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w) - 1), Math.max(1, Math.round(v.keyH) - 1));   // FL Studio Mobile: alpha 0.2
     }
   }
   const nInk = ink(t.color) === '#141414' ? 'rgba(14,14,18,.82)' : 'rgba(255,255,255,.9)', mv = multiVoc(t);
@@ -204,9 +209,9 @@ function drawRoll(t, c) {
     const x = px(n.t), w = Math.max(3, n.d * v.ppt), y = py(n.p) - v.keyH;
     if (x + w < KEYS || x > W || y > gb || y + v.keyH < RULER) continue;
     const s = sel.has(n), nc = noteHex(t, n);
-    // a plain box (Live clip style): the velocity colour, a 1 px darker edge, a white frame when picked; no light, no bevel
-    ctx.fillStyle = velCol(nc, n.v, s); ctx.fillRect(Math.round(x), Math.round(y + 1), Math.max(2, Math.round(w) - 1), Math.round(v.keyH - 1));
-    ctx.strokeStyle = s ? C('#ffffff') : shadeC(nc, 0.5); ctx.lineWidth = s ? 2 : 1; ctx.strokeRect(Math.round(x) + (s ? 1 : 0.5), Math.round(y + 1) + (s ? 1 : 0.5), Math.max(1, Math.round(w) - 1 - (s ? 2 : 1)), Math.round(v.keyH - 1) - (s ? 2 : 1));
+    // FL Studio Mobile's note (as Honeydew draws it, piano_roll paint_notes): a flat cell in the channel colour with a 1 px gap right and
+    // below so neighbours stay apart, no edge; a picked note is the colour mixed half-way to the text colour (pale)
+    ctx.fillStyle = s ? mixHex(nc, T('--text') || '#ffffff', 0.5) : nc; ctx.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w) - 1), Math.max(1, Math.round(v.keyH) - 1));
     if (w > 16 && (s || w > 30)) { ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(x + w - 5, y + 4, 2, Math.max(2, v.keyH - 7)); }   // right edge: resize grip, kept for touch
     if (n.sl) { ctx.strokeStyle = nInk; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x + 2, y + v.keyH - 1); ctx.lineTo(x + Math.min(w - 3, v.keyH * 1.6), y + 3); ctx.stroke(); }   // slide note: a rising stroke (glide)
     if (w > 34 && v.keyH >= 13) { ctx.fillStyle = mv ? 'rgba(14,14,18,.85)' : nInk; ctx.fillText((n.sl ? '\u2197 ' : '') + (mv ? vocName(t, n.img || 0) + ' \u00b7 ' : '') + pName(n.p), x + 4 + (n.sl ? 4 : 0), y + v.keyH / 2 + 1, w - 9); }
