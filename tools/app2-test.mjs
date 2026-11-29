@@ -169,6 +169,13 @@ ok(ls.one && ls.one.mark === 1 && !('ui2Wide' in ls.one) && ls.two && 'ui2Wide' 
     const fr = []; let last = performance.now(); await new Promise((res) => { let n = 0; const f = (t) => { fr.push(t - last); last = t; TL.v2Scroll(n % 20 < 10 ? 5 : -5); if (++n < 40) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
     await run; fr.shift(); return { bar: !!bar, long: fr.filter((x) => x > 60).length }; });
   ok(r.bar && r.long === 0, `loading shows its progress under the transport and the arrangement keeps scrolling (${r.long} long frames)`); }
+// mixer: a tap on a strip's name opens its output / sends menu (it threw before), the strip shows where it goes
+{ const r = await page.evaluate(async () => { [...document.querySelectorAll('#bar2 button')].find((b) => b.getAttribute('aria-label') === 'MIXER').click(); await new Promise((q) => setTimeout(q, 400));
+    let err = null; try { document.querySelector('#mix2 .m2-name').click(); } catch (e) { err = String(e); } await new Promise((q) => setTimeout(q, 200));
+    const m = [...document.querySelectorAll('.menu .mi')].map((x) => x.textContent); for (const x of document.querySelectorAll('.menu')) x.remove();
+    const out = document.querySelector('#mix2 .m2-info .m2-out'); [...document.querySelectorAll('#bar2 button')].find((b) => b.getAttribute('aria-label') === 'MIXER').click();
+    return { err, master: m.includes('Master'), send: m.some((x) => /^Send A/.test(x)), out: out && out.textContent }; });
+  ok(!r.err && r.master && r.send && r.out === 'Master', `mixer strip name opens output / sends; the strip shows its output (${r.out}${r.err ? ', ' + r.err : ''})`); }
 ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.slice(0, 2).join(' | ') : ''));
 await b.close(); server.close();
 console.log(bad ? `\n${bad} FAILED` : '\nMOBILEDAW 2 OK'); process.exit(bad ? 1 : 0);

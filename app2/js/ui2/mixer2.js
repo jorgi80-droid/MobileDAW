@@ -1,6 +1,6 @@
 // MobileDAW 2's mixer, its only mixer view: one strip per track, then the master, each with its name in the track colour, a tall fader with
 // a round thumb, its level meter, a pan ring, Mute / Solo / Rekam, and the track's kind at the bottom (tap = select, the strip lights up).
-import { h, clamp, menu, modal, knob } from '../ui.js';
+import { h, clamp, menu, modal, knob, ask } from '../ui.js';
 import * as P from '../project.js';
 import { MASTER, RET0 } from '../engine.js';
 import { checkpoint } from '../history.js';
@@ -38,6 +38,20 @@ function drag(el, axis, get, set, reset, span) {
   const end = () => { d = null; }; el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
 }
 
+// the name of a strip's output: the Master or an FX track
+const outName = (t) => (t && t.out >= 0 && state.returns[t.out] ? state.returns[t.out].name || 'FX ' + (t.out + 1) : 'Master');
+// a tap on a track's name: where it goes (Master or an FX track) and its sends
+function routeMenu(i, r) {
+  const t = state.tracks[i]; if (!t) return;
+  const sends = (t.send || [0, 0]);
+  menu([
+    { label: 'OUTPUT', dim: true },
+    { label: 'Master', check: !(t.out >= 0), fn: () => { checkpoint(); P.setOut(i, -1); update(); } },
+    ...state.returns.map((q, k) => ({ label: q.name || 'FX ' + (k + 1), check: t.out === k, fn: () => { checkpoint(); P.setOut(i, k); update(); } })),
+    { sep: true },
+    ...[0, 1].map((k) => ({ label: 'Send ' + 'AB'[k] + ': ' + Math.round((sends[k] || 0) * 100) + ' %\u2026', fn: () => ask('Send ' + 'AB'[k] + ' (%)', Math.round((sends[k] || 0) * 100), (v) => { if (Number.isFinite(+v)) { checkpoint(); P.setSend(i, k, clamp(+v / 100, 0, 1)); update(); } }, 'number') })),
+  ], r.left, r.bottom + 4);
+}
 function strip(i) {
   const isT = i < MASTER, t = P.tr(i), kind = isT ? t.kind : 'bus';
   const name = h('button', { class: 'm2-name' }), ic = h('i', { class: 'm2-ic' }); ic.innerHTML = svg(ICON[kind] || ICON.midi);
@@ -51,6 +65,7 @@ function strip(i) {
   const on = h('button', { class: 'm2-b m2-m', 'aria-label': 'Mute' }, 'M'), solo = h('button', { class: 'm2-b m2-s', 'aria-label': 'Solo' }, 'S'), rec = h('button', { class: 'm2-b m2-r', 'aria-label': 'Rekam' }, h('i'));
   const el = h('div', { class: 'm2-strip' + (isT ? '' : ' bus') },
     h('div', { class: 'm2-head' }, ic, name),
+    h('div', { class: 'm2-info' }, h('span', { class: 'm2-out' }), h('span', { class: 'm2-fx' })),
     h('div', { class: 'm2-mid' }, scale, fad, met), h('div', { class: 'm2-read' }, db, pkv),
     h('div', { class: 'm2-panrow' }, h('span', { class: 'm2-lbl' }, 'Pan'), pan, pv),
     h('div', { class: 'm2-row' }, ...(isT ? [on, solo, rec] : [h('span', { class: 'm2-out' }, i === MASTER ? 'Output' : 'Return')])));
@@ -72,6 +87,9 @@ function paint(s) {
   s.on.classList.toggle('on', !!t.mute); s.solo.classList.toggle('on', !!t.solo);
   if (s.i < MASTER) { const can = ['audio', 'midi', 'drum'].includes(t.kind); s.rec.classList.toggle('on', !!t.arm); s.rec.disabled = !can; }
   s.el.classList.toggle('sel', state.sel.track === s.i); s.el.classList.toggle('muted', !!t.mute);
+  { const o = s.el.querySelector('.m2-info .m2-out'), f = s.el.querySelector('.m2-info .m2-fx'), n = (t.devices || []).length;   // where it goes, how many effects
+    const ot = s.i === MASTER ? 'Output' : s.i >= RET0 ? 'Master' : outName(t); if (o.textContent !== ot) { o.textContent = ot; o.title = 'Output ke ' + ot; }
+    const ft = n ? n + ' FX' : ''; if (f.textContent !== ft) f.textContent = ft; f.hidden = !n; }
 }
 
 export function build() {

@@ -395,7 +395,7 @@ function draw() {
   const barL = line(light ? 0.14 : 0.06), grpL = line(light ? 0.24 : 0.10);   // Live 12's dark grid is faint: about 3-5 levels off the lane (sampled from refs/live12-official/02)
   for (let b = Math.max(0, P.barAt(view.x0)); tx(P.barStart(b)) < CW; b++) { const x = Math.round(tx(P.barStart(b))); if (x >= 0) { ctx.fillStyle = b % kb ? barL : grpL; ctx.fillRect(x, RULER, 1, gy1 - RULER); } }
   if (P.state.sigs.length) { ctx.fillStyle = 'rgba(255,167,34,.3)'; for (const c of P.state.sigs) { const x = Math.round(tx(P.barStart(c.bar))); if (x >= 0 && x <= CW) ctx.fillRect(x, RULER, 1, gy1 - RULER); } }
-  for (const m of state.markers) { const x = Math.round(tx(m.t)); if (x < 0 || x > CW) continue; ctx.fillStyle = C('#0e0e10'); ctx.fillRect(x, RULER, 1, gy1 - RULER); }   // Live: a dark line down from every locator
+  for (const m of state.markers) { const x = Math.round(tx(m.t)); if (x < 0 || x > CW) continue; ctx.fillStyle = V2 ? String(T('--accent') || '#d0bcff').slice(0, 7) + '55' : C('#0e0e10'); ctx.fillRect(x, RULER, 1, gy1 - RULER); }   // Live: a dark line down from every locator (MobileDAW 2: a faint accent line)
   const PU = state.punch;
   if (PU.on && PU.end > PU.start) { const a0 = Math.max(0, tx(PU.start)); ctx.fillStyle = 'rgba(255,54,54,.07)'; ctx.fillRect(a0, RULER, Math.max(0, Math.min(CW, tx(PU.end)) - a0), gy1 - RULER); ctx.fillStyle = 'rgba(255,54,54,.55)'; for (const e of [PU.start, PU.end]) { const lx = Math.round(tx(e)); if (lx >= 0 && lx <= CW) ctx.fillRect(lx, RULER, 1, gy1 - RULER); } }
   if (xl.length) {                                                                        // caption on a small pill, so the grid never cuts through the letters
@@ -532,6 +532,13 @@ function drawRuler(g) {
     if (x > CW + 4) break;
     const nx = k2 + 1 < ml.length ? Math.round(tx(ml[k2 + 1].t)) : CW + 200, w = Math.min(nx - x - 3, ctx.measureText(m.name).width + 16);
     if (x + Math.max(8, w) < 0) continue;
+    if (V2) {   // MobileDAW 2: a rounded tag in the theme's accent, its name inside, a stem down to the lane edge
+      const ac = T('--accent') || '#d0bcff', ink = T('--accent-ink') || '#1d1b20', tw = Math.min(Math.max(10, nx - x - 4), ctx.measureText(m.name).width + 14);
+      ctx.fillStyle = ac; ctx.fillRect(x, LT + 1, 1.5, RULER - LT - 1);
+      ctx.beginPath(); ctx.roundRect(x, LT + 1, Math.max(10, tw), 12, [0, 6, 6, 0]); ctx.fill();
+      if (tw > 18) { ctx.save(); ctx.beginPath(); ctx.rect(x, LT, tw, 13); ctx.clip(); ctx.fillStyle = ink; ctx.fillText(m.name, x + 5, LT + 7.5); ctx.restore(); }
+      continue;
+    }
     ctx.fillStyle = C('#3a3a3e'); ctx.strokeStyle = C('#d6d6da'); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + 0.5, LT + 1.5); ctx.lineTo(x + 9, LT + 6.5); ctx.lineTo(x + 0.5, LT + 11.5); ctx.closePath(); ctx.fill(); ctx.stroke();   // Live: outlined flag
     if (w > 18) { ctx.save(); ctx.beginPath(); ctx.rect(x + 1, LT, w, 13); ctx.clip(); ctx.fillStyle = C('#d6d6da'); ctx.fillText(m.name, x + 12, LT + 7); ctx.restore(); }
   }
