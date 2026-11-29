@@ -479,6 +479,24 @@ export function fxCard(i, d, di, n, api) {
   ];
   const cat = catOf(d.type);
   const head = header(cat[2], name, cat[0], powerSwitch(!off, () => P.toggleBypass(i, di), off ? 'Nyalakan ' + def.name : 'Matikan ' + def.name), moreBtn(items));
+  // v4: the module's own Ableton Live layout (as MobileDAW 1 draws it, every control in its designed place: knobs beside a display whose
+  // values sit under it, no tabs) in a Material You card - the title bar above, the module's Mix / Gain in a slim column at its right
+  if (def.kit && d.type !== 16) {
+    let kv = null; try { kv = kitView({ i, di, d, def, every: api.every, set: (k, v) => P.setDeviceParam(i, di, k, v), refreshKnobs: () => {} }); } catch (e) { console.error('fxkit', e); }
+    if (kv && kv.el) {
+      const outs = NO_WET_FX.has(d.type) ? [] : ['mix', 'gain'].map((k) => dial(WET_PARAMS[k], WET_PARAMS[k].n, () => P.wetOf(d)[k], (v) => P.setDeviceWet(i, di, k, v),
+        k === 'mix' ? (rect) => offerAutomation(rect, { kind: 4, strip: P.stripOf(i), devId: d.id, param: MIX_P, def: WET_PARAMS.mix }, `${api.stripName(i)} \u2022 ${def.name} Mix`) : null));
+      if (outs.length) api.every(150, () => { for (const c of outs) if (c.sync) c.sync(); });
+      if (kv.draw) api.every(120, () => { try { kv.draw(); } catch (_) { /* a display that cannot draw yet */ } });
+      const box = h('div', { class: 'u2k fw-body' }, kv.el);
+      // the layout is drawn for a taller panel: it is scaled (zoom, so touch targets scale with it) to the height the card has
+      const fit = () => { if (!box.isConnected) return; kv.el.style.zoom = ''; const H = box.clientHeight, need = kv.el.scrollHeight; if (H > 40 && need > H + 1) kv.el.style.zoom = String(Math.max(0.6, Math.floor(H / need * 1000) / 1000)); };
+      if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => requestAnimationFrame(fit)).observe(box);
+      setTimeout(fit, 60); setTimeout(fit, 400);
+      return h('div', { class: 'card u2c v4 fx' + (off ? ' off' : ''), style: '--cc:' + cat[1] }, head,
+        h('div', { class: 'u2k-row' }, box, outs.length ? h('div', { class: 'u2k-out' }, ...outs) : null));
+    }
+  }
   const groups = fxGroups(def);
 
   const get = (k) => (k === 'mix' || k === 'gain' ? P.wetOf(d)[k] : (d.params[k] ?? def.params[k].def));

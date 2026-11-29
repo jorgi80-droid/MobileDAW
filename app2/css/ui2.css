@@ -1769,3 +1769,24 @@ html.ui2 .m2-pv { min-width: 0 !important; width: auto !important; flex: 0 1 aut
 /* pages with few controls: the knob tiles take the rest of the page (no maximum), faders up to 110 px */
 .u2c.v3 .u2cols.fx > .u2col.kn, .u2c.v3.inst .u2cols:not(.fx) > .u2col.kn { grid-auto-columns: minmax(60px, 1fr) !important; }
 .u2c.v3 .u2cols.fx > .u2vs { max-width: 110px !important; }
+/* ===== effect card v4: the module's Ableton Live layout (MobileDAW 1) in a Material You card ===== */
+html.ui2 #app .dev-scroll > .card.u2c.v4 { display: flex !important; flex-direction: column !important; height: 100% !important; align-self: stretch !important; padding: 0 8px 8px !important; gap: 0;
+  background: var(--raise) !important; border-radius: var(--m3-l, 22px) !important; width: auto; flex: none; overflow: hidden; }
+.u2c.v4 > .u2c-h { flex: none; height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 2px 0 6px; }
+.u2c.v4 > .u2c-h .u2c-badge { width: 26px; height: 26px; border-radius: 9px; display: grid; place-items: center; background: color-mix(in srgb, var(--cc) 26%, transparent); color: var(--cc); }
+.u2c.v4 > .u2c-h .u2c-badge svg { width: 16px; height: 16px; }
+.u2c.v4 > .u2c-h .u2c-tt { flex: 1 1 auto; min-width: 0; }
+.u2c.v4 > .u2c-h .u2c-name { font: 650 13.5px/1.15 var(--font) !important; color: var(--text); }
+.u2c.v4 > .u2c-h .u2c-tt small { font-size: 10px; color: var(--dim); }
+.u2c.v4.off > :not(.u2c-h) { opacity: .45; filter: saturate(.3); }
+.u2k-row { flex: 1 1 auto; min-height: 0; display: flex; gap: 6px; align-items: stretch; }
+/* the layout itself: the floating-window language (dark wells, quiet labels, the theme's accent on the arcs) */
+.u2k.fw-body { flex: 1 1 auto; min-width: 0; position: relative; overflow: hidden; background: transparent !important; border-radius: 16px; display: flex; }
+.u2k.fw-body > .lk { flex: 1 1 auto; min-height: 0; height: 100%; }
+.u2k-out { flex: none; width: 58px; display: flex; flex-direction: column; justify-content: space-evenly; gap: 4px; border-radius: 16px; background: color-mix(in srgb, var(--cc) 6%, rgba(255, 255, 255, .03)); padding: 4px 0; }
+.u2k-out > .u2d { container-type: size; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: none !important; }
+.u2k-out > .u2d svg { width: clamp(24px, min(100cqw - 14px, 100cqh - 28px), 42px); height: clamp(24px, min(100cqw - 14px, 100cqh - 28px), 42px); }
+.u2k-out > .u2d .n { font: 500 9.5px/1 var(--font); color: var(--dim); }
+.u2k-out > .u2d .v { font: 600 10.5px/1 var(--font); color: var(--text); }
+.u2c.v4 > .u2c-h { height: 38px; }
+.u2k.fw-body > .lk { height: auto !important; min-height: 100%; }

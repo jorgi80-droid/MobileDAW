@@ -126,7 +126,7 @@ ok(mods.fx.every(([k, , flm]) => flm || k === 16) && mods.fx.some(([k]) => k ===
   });
   ok(!r.bad.length, 'every instrument and effect has a Material You card' + (r.bad.length ? ': missing ' + r.bad.join(', ') : ''));
   await page.evaluate(() => { [...document.querySelectorAll('.dev-scroll > .card.u2c:not(.inst)')].pop().scrollIntoView(); }); await page.waitForTimeout(700);   // let the rack settle on the card (scroll snap)
-  const dl = await page.evaluate(() => { const c = [...document.querySelectorAll('.dev-scroll > .card.u2c:not(.inst)')].pop(); const d = c.querySelector('.u2d'); const b = d.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + 22 }; });
+  const dl = await page.evaluate(() => { const c = [...document.querySelectorAll('.dev-scroll > .card.u2c:not(.inst)')].pop(); const d = c.querySelector('.lk .knob') || c.querySelector('.u2d'); /* the module's own knob (v4: its Ableton layout), not the Mix column */ const b = d.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + 22 }; });
   // the dragged knob's own parameter (whichever it is): the one value that changed must have gone up
   const pv = async () => page.evaluate(async () => { const P = await import('./js/project.js'), D = await import('./js/defs.js'); const d = P.tr(0).devices[P.tr(0).devices.length - 1]; return D.DEVICES[d.type].params.map((q, k) => d.params[k] ?? q.def); });
   // (down first: the knob may already sit at its top) then up again
@@ -144,7 +144,7 @@ ok(mods.fx.every(([k, , flm]) => flm || k === 16) && mods.fx.some(([k]) => k ===
   ok(lay.n >= 2 && lay.side && !lay.bad.length, `module cards sit side by side and no control runs out of its card (${lay.n} cards${lay.bad.length ? ', cut: ' + lay.bad.join(', ') : ''})`); }
 // the module's own display on the card screen (real formulas, not decoration): an FLM effect and MiniSynth, painted
 { const rd = await page.evaluate(async () => { const P = await import('./js/project.js'); P.addDevice(0, 103); P.setInstrument(0, 32); await new Promise((r) => setTimeout(r, 900));
-    const fx = document.querySelector('.dev-scroll > .card.u2c.fx .u2real'), ins = document.querySelector('.dev-scroll > .card.u2c.inst .u2real canvas');
+    const fx = document.querySelector('.dev-scroll > .card.u2c.fx :is(.u2real, .lk canvas)'), ins = document.querySelector('.dev-scroll > .card.u2c.inst .u2real canvas');
     let painted = 0; if (ins) { const d = ins.getContext('2d').getImageData(0, 0, ins.width, ins.height).data, set = new Set(); for (let k = 0; k < d.length; k += 32) set.add(d[k] + ',' + d[k + 1] + ',' + d[k + 2]); painted = set.size; }
     return { fx: !!fx, ins: !!ins, painted }; });
   ok(rd.fx && rd.ins && rd.painted > 8, `effect and synth cards show the module's own display (synth display colours: ${rd.painted})`); }
@@ -224,10 +224,10 @@ ok(ls.one && ls.one.mark === 1 && !('ui2Wide' in ls.one) && ls.two && 'ui2Wide' 
   const r = await page.evaluate(async () => { const P = await import('./js/project.js'), D = await import('./js/defs.js'); P.newProject(false);
     P.addTrack('audio'); const i = P.state.tracks.length - 1; P.addDevice(i, 132); P.emit('all'); for (const m of document.querySelectorAll('.menu, #layer .scrim')) m.remove();
     P.selectTrack(i); const rk = [...document.querySelectorAll('#bar2 button')].find((b) => b.getAttribute('aria-label') === 'RACK'); rk.click(); await new Promise((q) => setTimeout(q, 900));
-    const fx = document.querySelector('.dev-scroll > .card.u2c.v3:not(.au):not(.addcard)'), tabs = fx ? [...fx.querySelectorAll('.u2c-tabs > *')].map((x) => x.textContent) : [], out = fx && fx.querySelector('.u2col.out'), cl = fx && fx.querySelector('.u2cols');
-    const au = document.querySelector('.dev-scroll > .card.u2c.v3.au'), res = { tabs, out: out ? out.querySelectorAll('.u2d').length : 0, ovf: cl ? cl.scrollWidth - cl.parentElement.clientWidth : -1, au: !!au, auCtl: au ? au.querySelectorAll('.u2d, .u2st, .u2t').length : 0, auInfo: au ? au.querySelector('.u2padinfo').textContent : '' };
+    const fx = document.querySelector('.dev-scroll > .card.u2c.fx:not(.au)'), tabs = fx ? [...fx.querySelectorAll('.u2c-tabs > *')].map((x) => x.textContent) : [], out = fx && fx.querySelector('.u2k-out, .u2col.out'), kb = fx && fx.querySelector('.u2k'), cl = fx && fx.querySelector('.u2cols');
+    const au = document.querySelector('.dev-scroll > .card.u2c.v3.au'), res = { tabs, out: out ? out.querySelectorAll('.u2d').length : 0, ovf: kb ? Math.round(Math.max(kb.firstElementChild.scrollHeight * (+kb.firstElementChild.style.zoom || 1) - kb.clientHeight, kb.scrollWidth - kb.clientWidth)) : cl ? cl.scrollWidth - cl.parentElement.clientWidth : -1, au: !!au, auCtl: au ? au.querySelectorAll('.u2d, .u2st, .u2t').length : 0, auInfo: au ? au.querySelector('.u2padinfo').textContent : '' };
     rk.click(); return res; });
-  ok(r.out === 2 && !r.tabs.some((x) => /Keluaran/.test(x)) && r.ovf <= 2, `effect card: Mix / Gain on every page (${r.out} knobs), pages ${r.tabs.join(' | ')}, nothing sticks out (${r.ovf} px)`);
+  ok(r.out === 2 && !r.tabs.some((x) => /Keluaran/.test(x)) && r.ovf <= 2, `effect card: the module's Ableton layout with Mix / Gain beside it (${r.out} knobs), no tabs (${r.tabs.length}), nothing sticks out (${r.ovf} px)`);
   ok(r.au && r.auCtl >= 5 && r.auInfo !== undefined, `audio track card: the clip's screen (${r.auInfo}) and ${r.auCtl} clip controls`);
   await page.setViewportSize({ width: 1150, height: 540 }); await page.waitForTimeout(400); }
 // module screens: the display palette is dark in every theme and in hex (drawings add an alpha suffix to it: rgba() broke them)
