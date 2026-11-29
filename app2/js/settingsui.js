@@ -23,7 +23,7 @@ import { setOctaveNaming } from './defs.js';
 const SNAP_NAMES = ['Auto', 'Bar', '1 Beat', '1/2 Beat', '1/4 Beat', 'Triplet', 'Off'];
 const section = (title, ...kids) => h('div', { class: 'set' }, h('h4', {}, title), ...kids);
 const line = (a, b) => h('div', { class: 'sline' }, h('span', {}, a), h('span', { class: 'sv' }, b));
-const btn = (label, fn, on) => h('button', { class: 'b' + (on ? ' on' : ''), style: 'height:30px', onclick: fn }, label);
+const btn = (label, fn, on) => h('button', { class: 'b' + (on !== undefined || /: (ya|tidak)$/.test(String(label)) ? ' tg' : '') + (on || /: ya$/.test(String(label)) ? ' on' : ''), style: 'height:30px', onclick: fn }, label);   // tg: a switch (shows its light)
 
 const installed = () => ['fullscreen', 'standalone', 'minimal-ui'].some((m) => matchMedia(`(display-mode: ${m})`).matches) || navigator.standalone === true;
 let userExited = false, lastTab = 'Audio', fsFail = 0;
