@@ -15,6 +15,7 @@ import { fxDisplay } from './fxdisp.js';
 import { realScreen } from './realdisp.js';
 import { kitView, instKitView } from '../fxkit.js';
 import { liveLayer, modeFor } from './liveview.js';
+import { tabView } from './tabview.js';
 import { tone } from '../theme.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -215,6 +216,12 @@ const SECTIONS = {
   33: [['Osc', R(0, 4)], ['Unison', R(5, 9)], ['Sync', R(10, 17)], ['Filter', R(18, 26)], ['LFO', R(27, 33)], ['Amp', R(34, 39)], ['Wheels', R(40, 42)], ['Voices', R(43, 51)], ['Distorsi', [52, 53]], ['Delay', R(54, 57)]],
 };
 // card tab -> the full editor's page (its tabs: DirectWave 5, GMS 8, MiniSynth 6, SuperSaw 8)
+// the card's tab -> the instrument editor's page (and which display on it) by the tab's name, for synths whose tabs are split by name
+const PAGEOF = {
+  36: (nm) => { const o = /^Osc (\d)/.exec(nm); if (o) return [0, +o[1] - 1];
+    const env = / Env$/.test(nm) ? 1 : 0;   // a modulation page shows its LFO, then its envelope
+    return [[/^(Utama|Osc)/, 0], [/^Pan/, 1], [/^Volume/, 2], [/^ModX/, 3], [/^ModY/, 4], [/^Pitch/, 5], [/^Filter/, 6]].reduce((a, [re, k]) => a || (re.test(nm) ? [k, k >= 2 && k <= 5 ? env : 0] : null), null) || [7, 0]; },
+};
 const TABMAP = { 30: [0, 1, 2, 3, 4], 31: [0, 1, 2, 3, 4, 5, 6, 7, 7, 7], 32: [0, 1, 2, 3, 4, 5, 5, 5, 5], 33: [0, 0, 1, 2, 3, 4, 5, 6, 7, 7] };
 // the big synths on a card show a mini editor (owner, 2026-11-28): gain, pitch and the amp envelope; everything else in the full editor
 const MINI = {
@@ -241,8 +248,22 @@ function instGroups(def, type) {
   const out = [];
   if (main.length) out.push(['Utama', main, '']);
   for (const pf of order) if (pf) out.push([/^[A-Z]$/.test(pf) ? 'Osc ' + pf : (GROUP_NAMES[pf] || pf), by.get(pf), pf]);
-  // many tiny groups (Harmor, Moisture): fold groups of 1-2 params into the previous one
-  return out;
+  // a tab too big for one card (3x Osc: Volume = its LFO + its envelope, Osc = three oscillators): split it by the word after its
+  // prefix (Volume LFO / Volume Env, Osc 1 / 2 / 3), so every tab fits the card. Not for the synths whose tabs follow their own pages.
+  if (TABMAP[type]) return out;
+  const split = [];
+  for (const g of out) {
+    const [name, ks, pf] = g;
+    if (ks.length <= 12 || !pf) { split.push(g); continue; }
+    const sub = new Map();
+    for (const k of ks) { const rest = String(def.params[k].n).slice(pf.length).trim(), w = rest.split(/\s+/)[0] || ''; if (!sub.has(w)) sub.set(w, []); sub.get(w).push(k); }
+    let parts = [...sub.entries()];
+    const lone = parts.filter(([, v]) => v.length < 2); parts = parts.filter(([, v]) => v.length >= 2);   // a lone parameter joins the first part
+    if (parts.length && lone.length) parts[0][1].unshift(...lone.flatMap(([, v]) => v));
+    if (parts.length < 2 || parts.length > 4) { split.push(g); continue; }
+    for (const [w, v] of parts) { const nm = w === 'Envelope' ? 'Env' : w; split.push([name + ' ' + nm, v, pf + ' ' + w]); }
+  }
+  return split;
 }
 function fxGroups(def) {
   const L = def.flm != null ? FLM_LAYOUT[def.flm] : null, used = new Set(), out = [];
@@ -304,6 +325,9 @@ function body(key, groups, mk, every, bigTabs, onTab) {
         const want = wv + 'px', host = cl.parentElement;
         if (host && host.style.width !== want) { host.style.width = want; host.style.maxWidth = want; }
         if (cl.style.minWidth !== '100%') cl.style.minWidth = '100%';
+        // still wider than the card: the knobs stack two high (when the panel is tall enough) before the tab has to scroll
+        if (kn && host && cl.scrollWidth > host.clientWidth + 1 && kn.children.length >= 2 && hh >= 118 && kn.style.getPropertyValue('--kr') === '1') {
+          const c2 = Math.ceil(kn.children.length / 2); kn.style.setProperty('--kr', '2'); kn.style.minWidth = (c2 * (fx ? 60 : 64)) + 'px'; kn.style.flexGrow = String(c2); }
         if (host) host.classList.toggle('ovf', cl.scrollWidth > host.clientWidth + 2 && host.scrollLeft + host.clientWidth < cl.scrollWidth - 2);   // more to the right: a fade says so
       }
       if (tg) { const n = tg.children.length, r = Math.max(1, Math.min(n, Math.floor((hh + 5) / 33))), c = Math.ceil(n / r);
@@ -445,7 +469,10 @@ export function fxCard(i, d, di, n, api) {
   // the live layer: what the open tab is about (spectrum, stereo field, level) from the module's own output while sound plays
   const fam = famOf(d.type), live = hero && d.type !== 16 ? liveLayer(i, di, api.every) : null;
   if (live) { hero.append(live); hero.classList.add('haslive'); }
-  if (groups.length) kids.push(body('d' + d.id, groups, mk, api.every, false, live ? (gi) => live.setMode(modeFor(groups[gi] && groups[gi][0], fam)) : null));
+  const tv = hero && groups.length > 1 && d.type !== 16 ? tabView(groups, mk, fam, api.every) : null;   // a tab about something else draws its own values
+  if (tv) { hero.append(tv); hero.classList.add('haslive'); }
+  const onTab = (gi) => { if (tv) tv.setTab(gi); if (live) live.setMode(modeFor(groups[gi] && groups[gi][0], fam)); };
+  if (groups.length) kids.push(body('d' + d.id, groups, mk, api.every, false, (live || tv) ? onTab : null));
   else kids.push(h('div', { class: 'u2c-empty' }, 'Modul ini tidak punya parameter.'));
   return cardV3('fx' + (off ? ' off' : ''), cat[1], head, hero, null, kids);
 }
@@ -484,7 +511,7 @@ export function instCard(i, t, api) {
   const hero = real || (t.inst.type === 6 ? sfScreen(t, def, api.every) : fxDisplay({ def, d: null, family: 'inst', strip: i, every: api.every, get }));
   const live = hero && midi ? liveLayer(i, -1, api.every) : null;   // level / stereo / spectrum of the track's sound on the tabs about them
   if (live) { hero.append(live); hero.classList.add('haslive'); }
-  const onTab = (gi) => { if (real && real.setTab) real.setTab(tmap ? (tmap[gi] ?? 0) : 0); if (live) live.setMode(modeFor(groups[gi] && groups[gi][0], 'inst')); };
+  const onTab = (gi) => { if (real && real.setTab) { const nm = groups[gi] ? groups[gi][0] : ''; const pg = PAGEOF[t.inst.type] && PAGEOF[t.inst.type](nm); if (pg) real.setTab(pg[0], pg[1]); else real.setTab(tmap ? (tmap[gi] ?? 0) : 0); } if (live) live.setMode(modeFor(groups[gi] && groups[gi][0], 'inst')); };
   if (groups.length) kids.push(body('i' + t.id, groups, mk, api.every, false, onTab));
   else kids.push(h('div', { class: 'u2c-empty' }, 'Diatur lewat editornya.'));
   return cardV3('inst', (t.color ? tone(t.color) : 'var(--accent)'), head, hero, foot, kids, midi ? miniKeys(i, t.id) : null);

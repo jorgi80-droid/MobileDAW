@@ -21,14 +21,15 @@ export function realScreen(build, every) {
     if (cur.classList.contains('lk-dfill') || cur.classList.contains('flm-dbox')) { Object.assign(cur.style, { minWidth: '0', minHeight: '0', width: w + 'px', height: hh + 'px', flex: 'none' }); return; }   // they follow their box
     if (cv.resize && (cv._w !== w || cv._h !== hh)) { cv.resize(w, hh); cv.style.width = w + 'px'; cv.style.height = hh + 'px'; }
   };
-  const mount = () => { const c = pick(); if (!c) return false; if (c !== cur) { cur = c; box.replaceChildren(c); requestAnimationFrame(fit); } return true; };
+  let nth = 0;   // which display when a page has several (3x Osc: one per oscillator)
+  const mount = () => { const q = (sel) => root.querySelectorAll(sel), L = [q('.flm-pg .flm-dbox, .flm-pg .lk-dfill'), q('.flm-pg canvas.lv-disp'), q('.flm-dbox, .lk-dfill'), q('canvas.lv-disp')].find((x) => x.length) || [];  /* boxes first: a box holds its canvas */ const c = L[Math.min(nth, L.length - 1)] || pick(); if (!c) return false; if (c !== cur) { cur = c; box.replaceChildren(c); requestAnimationFrame(fit); } return true; };
   if (!mount()) return null;
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(fit).observe(box);
   every(90, () => { const cv = paintOf(cur); if (cv) cv.paint(); });
   // a tabbed editor: show page n (the full editor's own tab button), then its display
-  box.setTab = (n) => {
+  box.setTab = (n, sub = 0) => {
     const tb = root.querySelector('.flm-tabs, .lv-tabs'); const bs = tb ? [...tb.querySelectorAll('button')] : [];
-    if (bs[n]) { bs[n].click(); cur = null; mount(); fit(); }
+    nth = sub; if (bs[n]) bs[n].click(); cur = null; mount(); fit();
   };
   box.root = root;
   return box;
