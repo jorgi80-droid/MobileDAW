@@ -508,7 +508,7 @@ function tabFiles(list, headEl) {
         h('button', { class: 'chip on', onclick: () => (picked.size ? pickFolder([...picked]) : toast('Pilih file dulu.')) }, 'Pindahkan\u2026'),
         h('button', { class: 'chip', onclick: () => { if (!picked.size) return toast('Pilih file dulu.'); const fs = [...picked]; modal('Hapus file?', h('div', { class: 'hint' }, fs.length + ' file akan dihapus dari aplikasi dan folder MobileDAW.'), [{ label: 'Batal' }, { label: 'Hapus', go: true, fn: async () => { for (const f of fs) await eng.deleteFile(f); picked.clear(); toast('File dihapus.'); render(); } }]); } }, 'Hapus')));
     }
-    if (path !== topOf) out.push(row('..', () => { path = (d && d.parent) || topOf; picked.clear(); render(); }, '', 'dir'));
+    if (path !== topOf && !document.documentElement.classList.contains('ui2')) out.push(row('..', () => { path = (d && d.parent) || topOf; picked.clear(); render(); }, '', 'dir'));   // MobileDAW 2: the breadcrumb above goes back
     if (isPreset) presetRows(out, topOf);
     let n = 0;
     for (const it of items) {
