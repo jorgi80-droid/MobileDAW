@@ -1790,3 +1790,27 @@ html.ui2 #app .dev-scroll > .card.u2c.v4 { display: flex !important; flex-direct
 .u2k-out > .u2d .v { font: 600 10.5px/1 var(--font); color: var(--text); }
 .u2c.v4 > .u2c-h { height: 38px; }
 .u2k.fw-body > .lk { height: auto !important; min-height: 100%; }
+/* an upright FLM table (Arpeggiator): field names left-aligned and quiet, group heads in the accent */
+.fl-tbl.fl-tbl-t { justify-items: start !important; row-gap: 3px !important; }
+.fl-tbl.fl-tbl-t > .fl-th { font: 500 10px/1.1 var(--font); color: color-mix(in srgb, var(--text) 60%, transparent); }
+.u2k.fw-body { flex: none !important; min-width: auto !important; }   /* the card is as wide as the module's layout: nothing of it is clipped */
+/* v4 card title bar spans the card: the power switch and the ⋯ menu sit in its top-right corner */
+html.ui2 #app .dev-scroll > .card.u2c.v4 { align-items: stretch !important; }
+.u2c.v4 > .u2c-h { align-self: stretch !important; width: auto !important; }
+.u2c.v4 > .u2c-h > .u2c-tt { flex: 1 1 auto !important; }
+.u2c.v4 > .u2c-h > .u2sw-b { margin-left: auto; }
+.u2c.v4 > .u2c-h > .u2c-tt .u2c-name, .u2c.v4 > .u2c-h > .u2c-tt .u2c-name span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.u2c.v4 > .u2c-h > .u2c-tt { max-width: none !important; min-width: 0; }   /* the module's name uses the title bar's width (was cut at 150 px) */
+/* ===== mixer: Ableton's strip (name bar in the track colour, Sends, Pan / Width, peak, fader + meter, Mute / Solo / Arm) in Material You ===== */
+html.ui2 .m2-strip .m2-head { background: var(--tc) !important; color: #141416 !important; border-radius: 12px 12px 6px 6px; margin: -2px -2px 0; padding: 4px 8px !important; min-height: 26px; }
+html.ui2 .m2-strip .m2-head .m2-name { color: #141416 !important; font-weight: 700 !important; }
+html.ui2 .m2-strip .m2-head .m2-ic svg { stroke: #141416 !important; color: #141416 !important; }
+html.ui2 .m2-strip.sel { box-shadow: 0 0 0 2px var(--tc) !important; }
+.m2-ks { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 2px; width: 100%; padding: 0 4px; box-sizing: border-box; }
+.m2-k { display: flex; flex-direction: column; align-items: center; gap: 0; min-width: 0; }
+html.ui2 .m2-k > .u2ring { width: 24px !important; height: 24px !important; }
+.m2-kl { font: 600 8.5px/1.1 var(--font); color: var(--dim); white-space: nowrap; margin-top: 1px; }
+.m2-kv, html.ui2 .m2-k > .m2-pv { font: 600 9.5px/1.1 var(--font) !important; color: var(--text) !important; font-variant-numeric: tabular-nums; min-width: 0 !important; width: auto !important; text-align: center !important; }
+.m2-kr { position: relative; touch-action: none; cursor: ns-resize; }
+html.ui2 .m2-strip.bus .m2-ks { grid-template-columns: 1fr 1fr; }
+.m2-k.ph { visibility: hidden; min-height: 48px; }

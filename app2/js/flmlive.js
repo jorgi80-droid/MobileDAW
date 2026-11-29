@@ -88,10 +88,10 @@ export const FLM_LIVE = {
   48: { L: [[{ f: 1, bip: true }], [{ f: 2, bip: true }]] },
   49: { L: [[1, 2], [3, 4], [5, 6]] },
   50: { D: { piano: R(4, 15), rows: [[{ s: 1, l: 'Key' }, { s: 2, l: 'Scale' }, { t: 3, l: 'Snap' }]] } },
-  51: { L: [[{ h: 'Rate' }, { t: 3, l: 'Sync' }, { sw: 3, on: { s: 1, l: '' }, off: 2 }, { t: 6, l: 'Latch' }], [{ h: 'Swing' }, 4, { s: 5, l: '' }], [{ h: 'Velocity' }, 7, 8]],
+  51: { L: [[{ h: 'Rate' }, { t: 3, l: 'Sync' }, { sw: 3, on: { s: 1, l: '' }, off: 2 }, { t: 6, l: 'Latch' }], [4, { s: 5, l: '' }], [7, 8]],   // no column titles over the knobs: their own labels say it (titles + labels read 'Swing Swing')
     D: { rows: [['Arp 1', { t: 19, l: 'On' }, { s: 10, l: 'Style' }, { s: 11, l: 'Range' }, { s: 12, l: 'Octave' }, { s: 13, l: 'Start' }, { s: 14, l: 'Rhythm' }, { s: 17, l: 'Repeats' }, { s: 18, l: 'Retrig' }, { s: 31, l: 'Rate' }, { n: 9, l: 'Gate' }, { n: 15, l: 'Rotate' }],
       ['Arp 2', { t: 30, l: 'On' }, { s: 21 }, { s: 22 }, { s: 23 }, { s: 24 }, { s: 25 }, { s: 28 }, { s: 29 }, { s: 32 }, { n: 20 }, { n: 26 }]], table: true },
-    names: { 2: 'Rate', 7: 'Arp 1', 8: 'Arp 2' } },
+    names: { 2: 'Rate', 4: 'Swing', 7: 'Vel 1', 8: 'Vel 2' } },
 };
 // ---- instruments (defs.js INSTRUMENTS[34] Transistor Bass, [35] Slicer, [36] 3x Osc): parts = Live sections side by side, each with its display
 // Transistor Bass: the oscillator's wave | the filter with its ring (drag = Cutoff / Reso) over the envelope knobs | Distortion | Volume fader

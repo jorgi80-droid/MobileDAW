@@ -18,6 +18,7 @@ import { liveLayer, modeFor } from './liveview.js';
 import { tabView, envScreen } from './tabview.js';
 import { tone } from '../theme.js';
 import { eng } from '../engine.js';
+import { minimetersView } from '../minimeters.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const tabMem = new Map();                        // the open tab per card (device id / instrument track id), kept across re-renders
@@ -481,8 +482,9 @@ export function fxCard(i, d, di, n, api) {
   const head = header(cat[2], name, cat[0], powerSwitch(!off, () => P.toggleBypass(i, di), off ? 'Nyalakan ' + def.name : 'Matikan ' + def.name), moreBtn(items));
   // v4: the module's own Ableton Live layout (as MobileDAW 1 draws it, every control in its designed place: knobs beside a display whose
   // values sit under it, no tabs) in a Material You card - the title bar above, the module's Mix / Gain in a slim column at its right
-  if (def.kit && d.type !== 16) {
-    let kv = null; try { kv = kitView({ i, di, d, def, every: api.every, set: (k, v) => P.setDeviceParam(i, di, k, v), refreshKnobs: () => {} }); } catch (e) { console.error('fxkit', e); }
+  if (def.kit || d.type === 16) {   // MiniMeters: its compact suite (meters, spectrum, scope, stereo) live in the card; the full one in its window
+    const kctx = { i, di, d, def, every: api.every, set: (k, v) => P.setDeviceParam(i, di, k, v), refreshKnobs: () => {} };
+    let kv = null; try { kv = d.type === 16 ? minimetersView(kctx) : kitView(kctx); } catch (e) { console.error('fxkit', e); }
     if (kv && kv.el) {
       const outs = NO_WET_FX.has(d.type) ? [] : ['mix', 'gain'].map((k) => dial(WET_PARAMS[k], WET_PARAMS[k].n, () => P.wetOf(d)[k], (v) => P.setDeviceWet(i, di, k, v),
         k === 'mix' ? (rect) => offerAutomation(rect, { kind: 4, strip: P.stripOf(i), devId: d.id, param: MIX_P, def: WET_PARAMS.mix }, `${api.stripName(i)} \u2022 ${def.name} Mix`) : null));

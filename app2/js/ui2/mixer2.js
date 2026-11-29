@@ -18,7 +18,7 @@ const ICON = {
 };
 const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 // the tracks, then the Master (the return channels A / B live in "Mixer lengkap", not here)
-const order = () => { const o = []; state.tracks.forEach((t, i) => { if (t.kind !== 'auto') o.push(i); }); o.push(MASTER); return o; };
+const order = () => { const o = []; state.tracks.forEach((t, i) => { if (t.kind !== 'auto') o.push(i); }); state.returns.forEach((_, k) => o.push(RET0 + k)); o.push(MASTER); return o; };   // tracks, the return channels, the Master (Ableton's order)
 const colorOf = (i) => tone(i === MASTER ? (state.master.color || '#c9c9cf') : i >= RET0 ? (state.returns[i - RET0].color || '#a89be0') : state.tracks[i].color);   // the theme's own treatment of track colours
 const nameOf = (i) => (i === MASTER ? 'Master' : P.tr(i).name);
 const dbTxt = (v) => (v > 1e-4 ? (20 * Math.log10(v)).toFixed(1) : '-∞');
@@ -62,21 +62,27 @@ function strip(i) {
   const met = h('div', { class: 'm2-met' }, h('span', { class: 'ch' }, h('i'), h('b')), h('span', { class: 'ch' }, h('i'), h('b')), h('em', { class: 'clip' })), db = h('div', { class: 'm2-db' }), pkv = h('div', { class: 'm2-pkv', title: 'Puncak level (dBFS)' }, '-\u221e');
   // pan: the same ring knob as the track header (drag sideways, double tap = centre), its value beside it
   const pan = h('div', { class: 'm2-pan u2ring', 'aria-label': 'Pan' }, h('i')), pv = h('span', { class: 'm2-pv' });
+  // Ableton's mixer section as rings: Send A / B (tracks), Pan, Width - each a small ring with its name and value under it
+  const ring = (label) => { const r = h('div', { class: 'm2-kr u2ring', 'aria-label': label }, h('i')), v = h('span', { class: 'm2-kv' }); return { r, v, el: h('div', { class: 'm2-k' }, r, h('span', { class: 'm2-kl' }, label), v) }; };
+  const sA = isT ? ring('Send A') : null, sB = isT ? ring('Send B') : null, wd = ring('Width');
+  const panCell = h('div', { class: 'm2-k' }, pan, h('span', { class: 'm2-kl' }, 'Pan'), pv);
   const on = h('button', { class: 'm2-b m2-m', 'aria-label': 'Mute' }, 'M'), solo = h('button', { class: 'm2-b m2-s', 'aria-label': 'Solo' }, 'S'), rec = h('button', { class: 'm2-b m2-r', 'aria-label': 'Rekam' }, h('i'));
   const el = h('div', { class: 'm2-strip' + (isT ? '' : ' bus') },
     h('div', { class: 'm2-head' }, ic, name),
     h('div', { class: 'm2-info' }, h('span', { class: 'm2-out' }), h('span', { class: 'm2-fx' })),
     h('div', { class: 'm2-mid' }, scale, fad, met), h('div', { class: 'm2-read' }, db, pkv),
-    h('div', { class: 'm2-panrow' }, h('span', { class: 'm2-lbl' }, 'Pan'), pan, pv),
+    h('div', { class: 'm2-ks' }, ...(sA ? [sA.el, sB.el] : [h('div', { class: 'm2-k ph' }), h('div', { class: 'm2-k ph' })]), panCell, wd.el),   // no sends on a return / the Master: the same room, so every fader lines up
     h('div', { class: 'm2-row' }, ...(isT ? [on, solo, rec] : [h('span', { class: 'm2-out' }, i === MASTER ? 'Output' : 'Return')])));
   el.style.setProperty('--tc', colorOf(i));
   drag(fad, 'y', () => Math.sqrt(clamp(P.tr(i).vol / VMAX, 0, 1)), (u) => { P.setVol(i, u * u * VMAX); paint(s); }, () => { P.setVol(i, 1); paint(s); }, () => Math.max(60, fad.clientHeight - 20));
   drag(pan, 'x', () => (clamp(P.tr(i).pan || 0, -1, 1) + 1) / 2, (u) => { P.setPan(i, Math.round((u * 2 - 1) * 100) / 100); paint(s); }, () => { P.setPan(i, 0); paint(s); }, () => 120);
+  for (const [k, q] of [[0, sA], [1, sB]]) if (q) drag(q.r, 'y', () => clamp(((P.tr(i).send || [0, 0])[k]) || 0, 0, 1), (u) => { P.setSend(i, k, Math.round(u * 100) / 100); paint(s); }, () => { P.setSend(i, k, 0); paint(s); }, () => 120);
+  drag(wd.r, 'y', () => clamp((P.tr(i).width ?? 1) / 2, 0, 1), (u) => { P.setWidth(i, Math.round(u * 200) / 100); paint(s); }, () => { P.setWidth(i, 1); paint(s); }, () => 120);
   on.onclick = () => { P.toggleMute(i); paint(s); };
   solo.onclick = () => { P.toggleSolo(i); paint(s); };
   rec.onclick = () => { P.toggleArm(i); paint(s); };
   name.onclick = () => { P.selectTrack(i); if (isT) routeMenu(i, name.getBoundingClientRect()); };
-  const s = { i, el, name, fad, met, db, pkv, pan, pv, on, solo, rec, kindB: ic, lv: [0, 0], pkDb: -Infinity, pkT: 0 };
+  const s = { i, el, name, fad, met, db, pkv, pan, pv, sA, sB, wd, on, solo, rec, kindB: ic, lv: [0, 0], pkDb: -Infinity, pkT: 0 };
   paint(s); return s;
 }
 function paint(s) {
@@ -84,6 +90,9 @@ function paint(s) {
   if (s.name.textContent !== nameOf(s.i)) s.name.textContent = nameOf(s.i);
   const u = Math.sqrt(clamp(t.vol / VMAX, 0, 1)); s.fad.style.setProperty('--u', u.toFixed(4)); s.db.textContent = dbTxt(t.vol);
   const pn = clamp(t.pan || 0, -1, 1); s.pan.style.setProperty('--a', (pn * 135).toFixed(1) + 'deg'); const pr = Math.round(pn * 50); s.pv.textContent = pr === 0 ? 'C' : Math.abs(pr) + (pr < 0 ? 'L' : 'R');
+  const arc = (q, u, txt) => { q.r.style.setProperty('--a', ((u - 0.5) * 270).toFixed(1) + 'deg'); q.r.style.setProperty('--u', u.toFixed(3)); if (q.v.textContent !== txt) q.v.textContent = txt; };
+  for (const [k, q] of [[0, s.sA], [1, s.sB]]) if (q) { const v = clamp(((t.send || [0, 0])[k]) || 0, 0, 1); arc(q, v, Math.round(v * 100) + '%'); }
+  { const w = clamp(t.width ?? 1, 0, 2); arc(s.wd, w / 2, Math.round(w * 100) + '%'); }
   s.on.classList.toggle('on', !!t.mute); s.solo.classList.toggle('on', !!t.solo);
   if (s.i < MASTER) { const can = ['audio', 'midi', 'drum'].includes(t.kind); s.rec.classList.toggle('on', !!t.arm); s.rec.disabled = !can; }
   s.el.classList.toggle('sel', state.sel.track === s.i); s.el.classList.toggle('muted', !!t.mute);

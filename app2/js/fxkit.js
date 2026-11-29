@@ -1932,10 +1932,20 @@ const flmLivePart = (k, S) => {
     }
     const rows = D.rows || [];
     if (D.table && rows.length) {   // lines of numbers under one header (Multiband Dynamics' display)
-      const n = Math.max(...rows.map((r) => r.length - 1)), tb = h('div', { class: 'fl-tbl', style: `grid-template-columns:auto repeat(${n}, auto)` });
-      tb.append(h('span', {}), ...rows[0].slice(1).map((it) => h('span', { class: 'fl-th' }, name(it.n ?? it.s ?? it.t ?? (it.on && (it.on.s ?? it.on.n)), it.l ?? (it.on && it.on.l)))));
-      for (const r of rows) { tb.append(h('span', { class: 'fl-tr' }, r[0])); for (let q = 1; q <= n; q++) tb.append(r[q] ? item(r[q], true, true) : h('span', {})); }
-      parts.push(tb);
+      const n = Math.max(...rows.map((r) => r.length - 1)), th = (it) => h('span', { class: 'fl-th' }, name(it.n ?? it.s ?? it.t ?? (it.on && (it.on.s ?? it.on.n)), it.l ?? (it.on && it.on.l)));
+      if (n > 8 && rows.length <= 3) {   // many fields, few lines (Arpeggiator: 12 x Arp 1 / 2): the table stands upright - a field per line, a column per group
+        const half = Math.ceil(n / 2), per = `auto repeat(${rows.length}, auto)`, tb = h('div', { class: 'fl-tbl fl-tbl-t', style: `grid-template-columns:${per} 14px ${per}` });
+        const headRow = () => [h('span', {}), ...rows.map((r) => h('span', { class: 'fl-th' }, r[0]))];
+        const line = (q) => { if (q > n) return [h('span', {}), ...rows.map(() => h('span', {}))]; const ref = rows.find((r) => r[q]); return [ref ? th(ref[q]) : h('span', {}), ...rows.map((r) => (r[q] ? item(r[q], true, true) : h('span', {})))]; };
+        tb.append(...headRow(), h('span', {}), ...headRow());   // two blocks side by side: fields 1..half | half+1..n
+        for (let q = 1; q <= half; q++) tb.append(...line(q), h('span', {}), ...line(q + half));
+        parts.push(tb);
+      } else {
+        const tb = h('div', { class: 'fl-tbl', style: `grid-template-columns:auto repeat(${n}, auto)` });
+        tb.append(h('span', {}), ...rows[0].slice(1).map(th));
+        for (const r of rows) { tb.append(h('span', { class: 'fl-tr' }, r[0])); for (let q = 1; q <= n; q++) tb.append(r[q] ? item(r[q], true, true) : h('span', {})); }
+        parts.push(tb);
+      }
     } else for (const r of rows) {
       const head = typeof r[0] === 'string' ? r[0] : null, its = head != null ? r.slice(1) : r;
       if (head) parts.push(h('div', { class: 'lk-dkh' }, head));

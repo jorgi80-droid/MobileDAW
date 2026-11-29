@@ -90,9 +90,9 @@ if (items.includes('Salin ke playhead')) {
   ok(await page.evaluate(async () => { const P = await import('./js/project.js'); return P.state.tracks[1].clips.some((c) => c.start >= P.BAR * 6 && c.start < P.BAR * 7); }), 'Salin ke playhead puts a copy of the range at the playhead');   // the range start snaps to the grid, so the copy starts at the playhead + (clip start - range start)
 }
 
-// the mixer: the tracks and the Master (no return strips), each with Mute / Solo / Rekam
-{ const m = await page.evaluate(async () => { const M = await import('./js/ui2/mixer2.js'), P = await import('./js/project.js'); M.build(); const n = document.querySelectorAll('#mix2 .m2-strip').length; return { n, want: P.state.tracks.filter((t) => t.kind !== 'auto').length + 1, msr: document.querySelectorAll('#mix2 .m2-strip:not(.bus) .m2-row .m2-b').length, full: !!document.querySelector('.m2-full') }; });
-  ok(m.n === m.want && m.msr === (m.want - 1) * 3 && !m.full, `the mixer shows the tracks + Master as its only view, without return strips, with M / S / R (${m.n} strips)`); }
+// the mixer (Ableton's order): the tracks, the return channels, the Master; each track with Mute / Solo / Rekam and Send A / B, every strip Pan / Width
+{ const m = await page.evaluate(async () => { const M = await import('./js/ui2/mixer2.js'), P = await import('./js/project.js'); M.build(); const n = document.querySelectorAll('#mix2 .m2-strip').length; const names = [...document.querySelectorAll('#mix2 .m2-strip .m2-name')].map((e) => e.textContent); return { n, last: names[names.length - 1], sends: document.querySelectorAll('#mix2 .m2-strip:not(.bus) .m2-kr').length, want: P.state.tracks.filter((t) => t.kind !== 'auto').length + P.state.returns.length + 1, tr: P.state.tracks.filter((t) => t.kind !== 'auto').length, msr: document.querySelectorAll('#mix2 .m2-strip:not(.bus) .m2-row .m2-b').length, full: !!document.querySelector('.m2-full') }; });
+  ok(m.n === m.want && m.last === 'Master' && m.msr === m.tr * 3 && m.sends === m.tr * 3 && !m.full, `the mixer shows tracks, returns and the Master (last), tracks with M / S / R and Send A / B / Width (${m.n} strips)`); }
 // BPM: a finger tap opens the Tempo window
 { const r = await page.evaluate(() => { const b = document.querySelector('#top2 .bpm').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
   await page.touchscreen.tap(r.x, r.y); await page.waitForTimeout(500);
@@ -209,9 +209,9 @@ ok(ls.one && ls.one.mark === 1 && !('ui2Wide' in ls.one) && ls.two && 'ui2Wide' 
     const x = document.querySelector('#btn-edclose'); if (x) x.click(); await new Promise((q) => setTimeout(q, 400)); return out; });
   ok(ed.edR && ed.fabL && ed.edR <= ed.fabL, `clip editor: its tools sit on their own rail, nothing of the grid under them (grid ends ${ed.edR}, tools start ${ed.fabL})`);
   const mx = await page.evaluate(async () => { [...document.querySelectorAll('#bar2 button')].find((b) => b.getAttribute('aria-label') === 'MIXER').click(); await new Promise((q) => setTimeout(q, 500));
-    const rows = [...document.querySelectorAll('#mix2 .m2-strip')].map((s) => { const r = s.querySelector('.m2-panrow'), v = s.querySelector('.m2-pv'); return r && v ? v.getBoundingClientRect().right - s.getBoundingClientRect().right : -99; });
+    const rows = [...document.querySelectorAll('#mix2 .m2-strip')].map((s) => { const vs = [...s.querySelectorAll('.m2-ks .m2-kv, .m2-ks .m2-pv')]; return vs.length ? Math.max(...vs.map((v) => v.getBoundingClientRect().right - s.getBoundingClientRect().right)) : 99; });   /* every value of the knob block (sends, pan, width) */
     [...document.querySelectorAll('#bar2 button')].find((b) => b.getAttribute('aria-label') === 'MIXER').click(); await new Promise((q) => setTimeout(q, 300)); return rows; });
-  ok(mx.length && mx.every((d) => d <= 0), `mixer: the pan value stays inside its strip (${mx.map((d) => Math.round(d)).join(', ')} px past the edge)`);
+  ok(mx.length && mx.every((d) => d <= 0), `mixer: the send / pan / width values stay inside their strip (${mx.map((d) => Math.round(d)).join(', ')} px past the edge)`);
   const dc = await page.evaluate(async () => { const P = await import('./js/project.js'); P.selectTrack(P.state.tracks.findIndex((t) => t.kind === 'drum')); [...document.querySelectorAll('#bar2 button')].find((b) => b.getAttribute('aria-label') === 'RACK').click(); await new Promise((q) => setTimeout(q, 900));
     const card = document.querySelector('.u2c.v3.drum'), scr = card && card.querySelector('.u2padscr'), ctl = card && card.querySelector('.u2padctl'), kn = ctl ? [...ctl.children].filter((e) => !e.classList.contains('u2padhead')) : [];
     const tops = new Set(kn.map((e) => Math.round(e.getBoundingClientRect().top))); const info = scr && scr.querySelector('.u2padinfo').textContent;
