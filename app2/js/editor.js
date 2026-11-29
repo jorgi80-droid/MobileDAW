@@ -419,7 +419,7 @@ function drawSteps(t, c) {
       else if (hit && laneMode === 'pit') {                                          // Pitch lane: semitones from the centre line (-12 .. +12), the number on the bar
         const mid = y0 + 5 + inner / 2, st = Math.max(-12, Math.min(12, hit.pt || 0)), bw = Math.max(3, Math.min(10, sv.stepW * 0.35)), bx = Math.round(x + sv.stepW / 2 - bw / 2), bh = Math.max(2, Math.abs(st) / 12 * inner / 2);
         ctx.fillStyle = C('#3a3a3f'); ctx.fillRect(x + 1, Math.round(mid), sv.stepW - 2, 1); ctx.fillStyle = t.color; ctx.fillRect(bx, st >= 0 ? mid - bh : mid, bw, bh);
-        if (st && sv.stepW >= 18) { ctx.fillStyle = C('#e8e8ec'); ctx.font = '600 9px system-ui'; ctx.textBaseline = st > 0 ? 'bottom' : 'top'; ctx.textAlign = 'center'; ctx.fillText((st > 0 ? '+' : '') + st, x + sv.stepW / 2, st > 0 ? mid - bh - 1 : mid + bh + 1); ctx.textAlign = 'left'; }
+        if (st && sv.stepW >= 18) { ctx.fillStyle = C('#e8e8ec'); ctx.font = '600 9px system-ui'; ctx.textBaseline = st > 0 ? 'bottom' : 'top'; ctx.textAlign = 'center'; ctx.fillText((st > 0 ? '+' : '') + stTxt(st), x + sv.stepW / 2, st > 0 ? mid - bh - 1 : mid + bh + 1); ctx.textAlign = 'left'; }
       }
       else if (hit && laneMode === 'pan') {                                          // Pan lane: a bar from the centre line, up = right, down = left
         const mid = y0 + 5 + inner / 2, pv = Math.max(-1, Math.min(1, hit.pan || 0)), bw = Math.max(3, Math.min(10, sv.stepW * 0.35)), bx = Math.round(x + sv.stepW / 2 - bw / 2), bh = Math.max(2, Math.abs(pv) * inner / 2);
@@ -835,6 +835,10 @@ function setPadKey(tr, r) {
     [{ label: 'Batal', fn: () => { stop(); } }, { label: 'OK', go: true, fn: () => { stop(); const n = parseNote(input.value); if (!Number.isFinite(n)) { toast('Nada tidak dikenali.'); return; } apply(n); } }]);
   setTimeout(() => { input.focus(); input.select(); }, 30);
 }
+// per-step pitch: FLM's is continuous (2^(2 v / 65535 - 1), +-12 st: an imported riser holds 0.21, 0.51, 1.03 ... st). The lane edits in
+// 0.1 st and snaps to the whole semitone within 0.15 of it; the label shows what the step holds (one decimal when not whole)
+export const stSnap = (x) => { const r = Math.round(x); return Math.abs(x - r) < 0.15 ? r : Math.round(x * 10) / 10; };
+export const stTxt = (st) => (Math.abs(st - Math.round(st)) < 0.05 ? String(Math.round(st)) : st.toFixed(1)).replace('.', ',');
 // FL Studio Mobile graph editor of the selected pad: Velocity (bar height) or Note Repeat (1..8 triggers inside the step). Tap the lane name to switch.
 let laneMode = 'vel';
 function laneVel(x, y) {                           // set the value of the step under the finger in the lane (only steps that are on)
@@ -843,7 +847,7 @@ function laneVel(x, y) {                           // set the value of the step 
   const u = clamp(1 - (y - (H - LH) - 5) / (LH - 10), 0, 1);
   if (laneMode === 'rpt') { const q = Math.max(1, Math.min(8, Math.round(1 + u * 7))); if (q > 1) n.rpt = q; else delete n.rpt; }
   else if (laneMode === 'pan') { const v = u * 2 - 1; if (Math.abs(v) < 0.08) delete n.pan; else n.pan = v; }
-  else if (laneMode === 'pit') { const st = Math.round((u * 2 - 1) * 12); if (st) n.pt = st; else delete n.pt; }      // per-step pitch in semitones (both engines: DrumSynth noteOnSt)        // per-step pan (centre = none): the engine applies the step's pan from its start
+  else if (laneMode === 'pit') { const st = stSnap((u * 2 - 1) * 12); if (st) n.pt = st; else delete n.pt; }      // per-step pitch in semitones (both engines: DrumSynth noteOnSt)        // per-step pan (centre = none): the engine applies the step's pan from its start
   else n.v = Math.max(0.05, u);
   P.touchClips(cur().track); P.emit('notes'); invalidate();
 }

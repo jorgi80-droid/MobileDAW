@@ -16,10 +16,53 @@ export function stretchBuffers(l, r, ratio) {
   return warpBuffers(l, r, [0, outLen], [0, outLen / ratio], outLen, 'beats');
 }
 
-// Pitch shift that keeps the duration: stretch by the pitch factor, then resample back to the original length.
-// mode 'tones' stretches with the phase vocoder (and reads back with 4-point Hermite interpolation); otherwise WSOLA + linear (as before).
+// Honeydew's STR1 render (crates/audio/src/drums.rs Stretching, GPL-3.0): the source resampled to the new pitch, then ONE plain WSOLA
+// pass to the length wanted (factor = ratio x pitch): 1024-frame periodic Hann grains, hop 512 (50 % overlaps sum to 1), each grain
+// started where it best continues the previous one (raw cross-correlation over a hop) within +-256 frames of its nominal place. No cut at
+// the attacks, so a pitched vocal / bass / pad stays one continuous sound (the transient-segmented 'beats' warp tapered the audio to
+// silence before every attack: transposed melodic audio sounded choppy). The resampling is band-limited here (Honeydew reads linearly,
+// which folds the top octave back on a pitch up). ratio = output length / input length; semitones as given (not rounded).
+const HD_GRAIN = 1024, HD_HOP = 512, HD_SEEK = 256;
+let HD_WIN = null;
+export function hdStretch(l, r, ratio, semitones = 0) {
+  const mono = r === l, pitch = Math.pow(2, semitones / 12), n = l.length, outLen = Math.max(1, Math.round(n * ratio));
+  if ((ratio === 1 && !semitones) || n < 4) return { l, r };
+  const pl = pitch === 1 ? l : bandResample(l, pitch, Math.max(1, Math.floor(n / pitch))), pr = mono ? pl : pitch === 1 ? r : bandResample(r, pitch, pl.length);
+  const factor = ratio * pitch, len = pl.length, hop = HD_HOP, G = HD_GRAIN;
+  const m = mono ? pl : Float32Array.from(pl, (v, i) => 0.5 * (v + pr[i]));   // the grain search listens to the mid (Honeydew: the left channel)
+  const at = (i) => (i >= 0 && i < len ? m[i] : 0);
+  const last = Math.floor((outLen - 1) / hop) + 1, starts = new Int32Array(last + 2);
+  starts[0] = Math.trunc(0 / factor) - hop;
+  for (let j = 1; j <= last + 1; j++) {
+    const nominal = Math.trunc((j * hop) / factor) - hop, natural = starts[j - 1] + hop;
+    let best = nominal, bestS = -Infinity;
+    for (let st = nominal - HD_SEEK; st <= nominal + HD_SEEK; st++) {
+      let sc = 0;
+      if (st >= 0 && natural >= 0 && st + hop <= len && natural + hop <= len) for (let k = 0; k < hop; k++) sc += m[st + k] * m[natural + k];
+      else for (let k = 0; k < hop; k++) sc += at(st + k) * at(natural + k);
+      if (sc > bestS) { bestS = sc; best = st; }
+    }
+    starts[j] = best;
+  }
+  const win = HD_WIN || (HD_WIN = Float32Array.from({ length: G }, (_, k) => Math.sin(Math.PI * k / G) ** 2));
+  const render = (x) => {
+    const o = new Float32Array(outLen);
+    for (let i = 0; i < outLen; i++) {
+      const j0 = Math.floor(i / hop); let sum = 0;
+      for (let j = j0; j <= j0 + 1; j++) { const k = i + hop - j * hop, q = starts[j] + k; if (q >= 0 && q < len) sum += win[k] * x[q]; }
+      o[i] = sum;
+    }
+    return o;
+  };
+  const L = render(pl);
+  return { l: L, r: mono ? L : render(pr) };
+}
+
+// Pitch shift that keeps the duration. mode 'tones': the phase vocoder, read back with the band-limited resampler; otherwise Honeydew's
+// resample + WSOLA (hdStretch above).
 export function pitchBuffers(l, r, semitones, mode = 'beats') {
-  const f = Math.pow(2, semitones / 12), mono = r === l, pv = mode === 'tones', st = pv ? pvStretch(l, r, f) : stretchBuffers(l, r, f);
+  if (mode !== 'tones') return hdStretch(l, r, 1, semitones);
+  const f = Math.pow(2, semitones / 12), mono = r === l, st = pvStretch(l, r, f);
   // back to the original length with the band-limited resampler (64-tap Kaiser sinc): a pitch up removes what would pass Nyquist
   // instead of folding it back (linear interpolation aliased a +7 st shift of 18 kHz at -4 dB and dulled the top octave)
   const resample = (x) => bandResample(x, f, Math.floor(x.length / f));
@@ -327,6 +370,7 @@ export function detectBpm(l, r, sr) {
 export function processBuffers(l, r, { rev = false, pitch = 0, ratio = 1, map = null, mode = 'beats' } = {}) {
   const mono = r === l;
   if (rev) { l = reverseBuffer(l); r = mono ? l : reverseBuffer(r); }
+  if (pitch && !map && ratio !== 1 && mode === 'beats') { ({ l, r } = hdStretch(l, r, ratio, pitch)); return { l, r: mono ? l : r, mono }; }   // pitch + length in one pass (Honeydew)
   if (pitch) ({ l, r } = pitchBuffers(l, r, pitch, mode));
   if (map) { ({ l, r } = warpSegments(l, mono ? l : r, map, mode)); return { l, r: mono ? l : r, mono }; }
   if (ratio !== 1) ({ l, r } = stretchBy(l, r, ratio, mode));

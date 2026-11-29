@@ -2096,7 +2096,7 @@ export function deriveSample(base, warp) {
     const b = eng.sampleBuffers(base.id);
     if (!b) return null;
     let l, r;
-    const ck = rcKey(base, key, b.l.length), hit = await rcGet(ck);    // rendered before (this file, these settings): no render at all
+    const ck = rcKey(base, key + (pitch && mode === 'beats' ? '|hd1' : ''), b.l.length), hit = await rcGet(ck);   // hd1: pitch rendered the Honeydew way (renders cached before are not reused)    // rendered before (this file, these settings): no render at all
     if (hit) ({ l, r } = hit);
     else {
       try { ({ l, r } = await renderAudio(b.l, b.r || b.l, { rev, pitch, ratio, mode })); }

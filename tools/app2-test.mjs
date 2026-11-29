@@ -176,6 +176,27 @@ ok(ls.one && ls.one.mark === 1 && !('ui2Wide' in ls.one) && ls.two && 'ui2Wide' 
     const out = document.querySelector('#mix2 .m2-info .m2-out'); [...document.querySelectorAll('#bar2 button')].find((b) => b.getAttribute('aria-label') === 'MIXER').click();
     return { err, master: m.includes('Master'), send: m.some((x) => /^Send A/.test(x)), out: out && out.textContent }; });
   ok(!r.err && r.master && r.send && r.out === 'Master', `mixer strip name opens output / sends; the strip shows its output (${r.out}${r.err ? ', ' + r.err : ''})`); }
+// FLM automation clip longer than its loop: the pattern repeats over the clip, as FLM / Honeydew play it (it held the last value before)
+{ const r = await page.evaluate(async () => { const { autoPts } = await import('./js/import/build.js'), id = (v) => v, pt = [{ t: 0, v: 0.2 }, { t: 2, v: 0.8 }];
+    const a = autoPts({ cycle: 4, offset: 0, points: pt }, 16 * 960, id), b = autoPts({ cycle: 4, offset: 1, points: pt }, 16 * 960, id), c = autoPts({ cycle: 4, offset: 0, points: pt }, 4 * 960, id);
+    const v = (p, t) => { let x = null; for (const q of p) if (q.t <= t) x = q.v; return x; };
+    return { starts: a.filter((q) => q.v === 0.2).length, wrap: a.some((q, k) => q.t === 3840 && q.v === 0.8 && a[k + 1] && a[k + 1].t === 3840 && a[k + 1].v === 0.2), mid: v(a, 13 * 960 + 1920), first: b[0].v, same: JSON.stringify(c) === JSON.stringify([{ t: 0, v: 0.2 }, { t: 1920, v: 0.8 }]) }; });
+  ok(r.starts === 4 && r.wrap && r.mid === 0.8 && Math.abs(r.first - 0.5) < 1e-9 && r.same, `FLM automation loops over a long clip (4 repeats, step at each wrap, offset starts mid-pattern; one-cycle clips unchanged): ${JSON.stringify(r)}`); }
+// drum step Pitch lane: FLM's continuous per-hit pitch is shown as it is (one decimal) and edited in 0.1 st (whole semitones snap) - it was
+// rounded to whole semitones on the first touch
+{ const r = await page.evaluate(async () => { const E = await import('./js/editor.js'); return { a: E.stTxt(0.208), b: E.stTxt(-3), c: E.stTxt(8.842), d: E.stSnap(0.21), e: E.stSnap(2.9), f: E.stSnap(-1.46) }; });
+  ok(r.a === '0,2' && r.b === '-3' && r.c === '8,8' && r.d === 0.2 && r.e === 3 && r.f === -1.5, `drum step Pitch lane keeps FLM's fractional pitch (label / edit): ${JSON.stringify(r)}`); }
+// pitched audio (transpose / FLM clip pitch) is rendered the Honeydew way: resample + one continuous WSOLA pass. A held note with a short
+// noise burst every 150 ms (consonant-like attacks): the level never dips (the transient-cut warp tapered the audio before every attack:
+// 2-3 dB holes, a choppy sound), the note lands on the new pitch, the length is exact (also pitch + stretch in one pass)
+{ const r = await page.evaluate(async () => { const A = await import('./js/engine/audioops.js'), SR = 48000, N = SR * 2, x = new Float32Array(N); let ph = 0, seed = 1; const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296 - 0.5);
+    for (let i = 0; i < N; i++) { ph += 2 * Math.PI * 196 / SR; let v = 0; for (let h = 1; h <= 6; h++) v += Math.sin(h * ph) / h; const t = i % 7200; x[i] = 0.25 * v + (t < 400 ? 0.5 * rnd() * (1 - t / 400) : 0); }
+    const env = (s) => { const W = 480, o = []; for (let i = 0; i + W <= s.length; i += W) { let q = 0; for (let k = 0; k < W; k++) q += s[i + k] ** 2; o.push(10 * Math.log10(q / W + 1e-12)); } return o; };
+    const gz = (s, a, n, fr) => { const w = 2 * Math.PI * fr / SR, cc = 2 * Math.cos(w); let s1 = 0, s2 = 0; for (let k = a; k < a + n; k++) { const s0 = s[k] + cc * s1 - s2; s2 = s1; s1 = s0; } return Math.sqrt(Math.max(0, s1 * s1 + s2 * s2 - cc * s1 * s2)) / n; };
+    const out = []; for (const st of [-4, 5, 7]) { const o = A.processBuffers(x, x, { pitch: st, mode: 'beats' }).l, ei = env(x), eo = env(o); let dip = 0; for (let k = 2; k < ei.length - 2; k++) dip = Math.max(dip, ei[k] - eo[k]);
+      out.push({ st, len: o.length, dip: +dip.toFixed(1), on: Math.round(20 * Math.log10(gz(o, 24000, 9600, 196 * 2 ** (st / 12)) / gz(o, 24000, 9600, 196))) }); }
+    return { out, both: A.processBuffers(x, x, { pitch: 3, ratio: 1.5, mode: 'beats' }).l.length, N }; });
+  ok(r.out.every((q) => q.len === r.N && q.dip < 1.5 && q.on > 30) && r.both === r.N * 1.5, `pitched audio stays continuous (Honeydew resample + WSOLA): ${JSON.stringify(r.out)}, ratio 1.5 + 3 st -> ${r.both} frames`); }
 // stem export: one file per track with audio, none for an automation lane (its stem was silence); the ZIP is offered for download
 { await page.evaluate(async () => { const P = await import('./js/project.js'); P.newProject(false);
     for (const n of ['Lead', 'Bass']) { P.addTrack('midi'); const i = P.state.tracks.length - 1; P.renameTrack(i, n); const c = P.addClip(i, 0, P.BAR); c.notes.push({ t: 0, d: 480, p: 48, v: 0.8 }); P.touchClips(i); }

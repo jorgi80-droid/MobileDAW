@@ -131,6 +131,29 @@ function hueColor(h, k) {
 }
 export const safeName = (s) => String(s || 'Import').replace(/[\\/:*?"<>|]+/g, '_').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Import';
 
+// An automation clip's points, laid out over the clip as FLM plays them (Honeydew: every clip loops its content over its loop length):
+// a clip longer than its cycle repeats the pattern, starting `offset` into it. At each wrap the pattern's end value, then its start
+// value, so the step is where FLM makes it. A clip without a cycle (or one cycle long, no offset) is unchanged.
+export const autoPts = (cl, len, conv) => {
+  const cyc = T(cl.cycle || 0), src = (cl.points || []).map((q) => ({ t: T(q.t), v: conv(q.v || 0) })).sort((a, b) => a.t - b.t);
+  if (!src.length) return [];
+  const phase = cyc > 0 ? ((T(cl.offset || 0) % cyc) + cyc) % cyc : 0;
+  if (!(cyc > 0) || (cyc >= len && phase === 0)) return src.map((q) => ({ t: clamp(q.t, 0, len), v: q.v }));
+  const at = (x) => {                                                        // the pattern's value at source tick x (held before / after)
+    if (x <= src[0].t) return src[0].v;
+    for (let k = 1; k < src.length; k++) if (x <= src[k].t) { const a = src[k - 1], b = src[k]; return b.t > a.t ? a.v + (b.v - a.v) * (x - a.t) / (b.t - a.t) : b.v; }
+    return src[src.length - 1].v;
+  };
+  const inCyc = src.filter((q) => q.t >= 0 && q.t < cyc), pts = [{ t: 0, v: at(phase) }];
+  for (let s0 = -phase; s0 < len; s0 += cyc) {
+    if (s0 > 0) pts.push({ t: s0, v: at(cyc) }, { t: s0, v: at(0) });
+    for (const q of inCyc) { const t = s0 + q.t; if (t > 0 && t < len && (q.t > 0 || s0 <= 0)) pts.push({ t, v: q.v }); }   // a point on the wrap is already there
+    if (pts.length > 20000) break;                                           // a very long clip of a dense pattern: enough
+  }
+  const e = (len + phase) % cyc; pts.push({ t: len, v: at(e === 0 ? cyc : e) });
+  return pts;
+};
+
 // opts: { root: '/Samples/Imports/<name>', has(path) -> bool (the sample file is available) }
 export function buildMdaw(M, opts) {
   let id = 1; const uid = () => id++;
@@ -390,7 +413,7 @@ export function buildMdaw(M, opts) {
       const t = { id: uid(), name: 'Auto: ' + ch.name + ' \u2022 ' + (at.label || 'Plugin'), color: '#9fb4d8', kind: 'auto', inst: null, clips: [], devices: [], vol: DEF_VOL, pan: 0, mute: false, solo: false, send: [0, 0],
         target: { kind: 4, strip, devId: dev.id, param: -1, def: { n: at.label || 'Plugin', min: 0, max: 1 } }, flmAuto: { param: at.target.param, label: at.label || '', from: (dev.missing.params || [])[at.target.param] } };
       for (const cl of at.clips) {
-        const len = Math.max(1, T(cl.len)), pts = (cl.points || []).map((q) => ({ t: clamp(T(q.t), 0, len), v: clamp(q.v || 0, 0, 1) })).sort((a, b) => a.t - b.t);
+        const len = Math.max(1, T(cl.len)), pts = autoPts(cl, len, (v) => clamp(v, 0, 1));
         if (!pts.length) continue;
         t.clips.push({ id: uid(), start: Math.max(0, T(cl.pos)), len, name: '', pts }); report.clips++;
       }
@@ -402,7 +425,7 @@ export function buildMdaw(M, opts) {
     const t = { id: uid(), name: 'Auto: ' + ch.name + ' • Volume', color: '#9fb4d8', kind: 'auto', inst: null, clips: [], devices: [], vol: DEF_VOL, pan: 0, mute: false, solo: false, send: [0, 0],
       target: { kind: 0, strip, param: 0, def: { n: 'Volume', min: 0, max: VMAX, fmt: 'gain' } } };
     for (const cl of at.clips) {
-      const len = Math.max(1, T(cl.len)), pts = (cl.points || []).map((q) => ({ t: clamp(T(q.t), 0, len), v: clamp(vol(flmGain(q.v || 0)) / VMAX, 0, 1) })).sort((a, b) => a.t - b.t);
+      const len = Math.max(1, T(cl.len)), pts = autoPts(cl, len, (v) => clamp(vol(flmGain(v)) / VMAX, 0, 1));
       if (!pts.length) continue;
       if (pts.length === 1) pts.push({ t: len, v: pts[0].v });
       t.clips.push({ id: uid(), start: Math.max(0, T(cl.pos)), len, name: '', pts }); report.clips++;
@@ -414,7 +437,7 @@ export function buildMdaw(M, opts) {
     const t = { id: uid(), name: 'Auto: Master \u2022 Volume', color: '#9fb4d8', kind: 'auto', inst: null, clips: [], devices: [], vol: DEF_VOL, pan: 0, mute: false, solo: false, send: [0, 0],
       target: { kind: 0, strip: 'master', param: 0, def: { n: 'Volume', min: 0, max: VMAX, fmt: 'gain' } } };
     for (const cl of at.clips) {
-      const len = Math.max(1, T(cl.len)), pts = (cl.points || []).map((q) => ({ t: clamp(T(q.t), 0, len), v: clamp(vol(flmGain(q.v || 0)) / VMAX, 0, 1) })).sort((x, y) => x.t - y.t);
+      const len = Math.max(1, T(cl.len)), pts = autoPts(cl, len, (v) => clamp(vol(flmGain(v)) / VMAX, 0, 1));
       if (!pts.length) continue;
       if (pts.length === 1) pts.push({ t: len, v: pts[0].v });
       t.clips.push({ id: uid(), start: Math.max(0, T(cl.pos)), len, name: '', pts }); report.clips++;
