@@ -132,3 +132,28 @@ export function tabView(groups, mk, family, every) {
   every(50, () => { if (kind && cv.isConnected) draw(); });
   return cv;
 }
+
+// an instrument's amp envelope on its screen, from its real values (the shown text: ms / s, sustain in dB or %): attack rises,
+// hold stays, decay falls to the sustain level, a held stretch, then release; times on one scale so their sizes compare
+export function envScreen(keys, mk, every) {
+  const cv = h('canvas', { class: 'u2envs', 'aria-hidden': 'true' }), g = cv.getContext('2d');
+  const box = h('div', { class: 'u2fx u2envbox' }, cv);
+  const ms = (k) => { if (k == null) return 0; const r = readVal(fmtParam(mk.def(k), mk.get(k))); return r && r.u === 'ms' ? Math.max(0, r.v) : 0; };
+  const lvl = (k) => { if (k == null) return 1; const p = mk.def(k), r = readVal(fmtParam(p, mk.get(k))); if (r && r.u === 'db') return Math.pow(10, Math.min(0, r.v) / 20); if (r && r.u === '%') return Math.max(0, Math.min(1, r.v / 100)); return (mk.get(k) - p.min) / ((p.max - p.min) || 1); };
+  function draw() {
+    const r = cv.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1), W = Math.round(r.width * d), H = Math.round(r.height * d);
+    if (!W || !H) return; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    g.clearRect(0, 0, W, H);
+    const cs = getComputedStyle(cv), col = cs.getPropertyValue('--cc').trim() || '#9ad', ink = cs.getPropertyValue('--text').trim() || '#eee';
+    const a = ms(keys.a), hd = ms(keys.h), dc = ms(keys.d), s = lvl(keys.s), rl = ms(keys.r), held = Math.max(150, (a + hd + dc + rl) * 0.35), tot = a + hd + dc + held + rl || 1;
+    const x0 = 8 * d, x1 = W - 8 * d, y0 = 16 * d, y1 = H - 16 * d, X = (t) => x0 + t / tot * (x1 - x0), Y = (v) => y1 - v * (y1 - y0);
+    const pts = [[X(0), Y(0)], [X(a), Y(1)], [X(a + hd), Y(1)], [X(a + hd + dc), Y(s)], [X(a + hd + dc + held), Y(s)], [X(tot), Y(0)]];
+    g.beginPath(); g.moveTo(pts[0][0], y1); for (const [x, y] of pts) g.lineTo(x, y); g.closePath(); g.fillStyle = col; g.globalAlpha = 0.2; g.fill(); g.globalAlpha = 1;
+    g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.strokeStyle = col; g.lineWidth = 1.8 * d; g.stroke();
+    g.fillStyle = col; for (const [x, y] of pts.slice(1, 5)) { g.beginPath(); g.arc(x, y, 3 * d, 0, 7); g.fill(); }
+    g.font = `${9.5 * d}px system-ui, sans-serif`; g.fillStyle = ink; g.globalAlpha = 0.7; g.textAlign = 'left'; g.fillText('Amp envelope', x0, 11 * d);
+    g.textAlign = 'right'; g.fillText('A+D+R ' + Math.round(tot - held) + ' ms', x1, 11 * d); g.globalAlpha = 1;
+  }
+  every(120, () => { if (cv.isConnected) draw(); });
+  return box;
+}

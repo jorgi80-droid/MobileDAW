@@ -15,7 +15,7 @@ import { fxDisplay } from './fxdisp.js';
 import { realScreen } from './realdisp.js';
 import { kitView, instKitView } from '../fxkit.js';
 import { liveLayer, modeFor } from './liveview.js';
-import { tabView } from './tabview.js';
+import { tabView, envScreen } from './tabview.js';
 import { tone } from '../theme.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -506,9 +506,11 @@ export function instCard(i, t, api) {
     return control(p, tidy(p.n, pf), () => get(k), (v) => P.setInstParam(i, k, v), (rect) => offerAutomation(rect, { kind: 5, strip: P.stripOf(i), param: k, def: p }, `${t.name} \u2022 ${p.n}`), true); };
   mk.get = get; mk.def = (k) => def.params[k]; mk.cols = true;
   // the instrument's own display (FL Studio Mobile's synths: the page of the card's tab; 3x Osc: its oscillators)
-  const real = midi && def.view === 'kit' && t.inst.type !== 6 ? realScreen(() => instKitView(i, t, api.every), api.every) : null;
+  const real = midi && def.view === 'kit' && t.inst.type !== 6 && t.inst.type !== 37 ? realScreen(() => instKitView(i, t, api.every), api.every) : null;
   const tmap = TABMAP[t.inst.type];
-  const hero = real || (t.inst.type === 6 ? sfScreen(t, def, api.every) : fxDisplay({ def, d: null, family: 'inst', strip: i, every: api.every, get }));
+  // Moisture's mini editor: its screen shows the amp envelope the card's faders shape (Env1: 35 attack, 36 hold, 37 decay, 38 sustain, 39 release)
+  const hero = t.inst.type === 37 ? envScreen({ a: 35, h: 36, d: 37, s: 38, r: 39 }, mk, api.every)
+    : real || (t.inst.type === 6 ? sfScreen(t, def, api.every) : fxDisplay({ def, d: null, family: 'inst', strip: i, every: api.every, get }));
   const live = hero && midi ? liveLayer(i, -1, api.every) : null;   // level / stereo / spectrum of the track's sound on the tabs about them
   if (live) { hero.append(live); hero.classList.add('haslive'); }
   const onTab = (gi) => { if (real && real.setTab) { const nm = groups[gi] ? groups[gi][0] : ''; const pg = PAGEOF[t.inst.type] && PAGEOF[t.inst.type](nm); if (pg) real.setTab(pg[0], pg[1]); else real.setTab(tmap ? (tmap[gi] ?? 0) : 0); } if (live) live.setMode(modeFor(groups[gi] && groups[gi][0], 'inst')); };
