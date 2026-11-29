@@ -176,6 +176,22 @@ ok(ls.one && ls.one.mark === 1 && !('ui2Wide' in ls.one) && ls.two && 'ui2Wide' 
     const out = document.querySelector('#mix2 .m2-info .m2-out'); [...document.querySelectorAll('#bar2 button')].find((b) => b.getAttribute('aria-label') === 'MIXER').click();
     return { err, master: m.includes('Master'), send: m.some((x) => /^Send A/.test(x)), out: out && out.textContent }; });
   ok(!r.err && r.master && r.send && r.out === 'Master', `mixer strip name opens output / sends; the strip shows its output (${r.out}${r.err ? ', ' + r.err : ''})`); }
+// stem export: one file per track with audio, none for an automation lane (its stem was silence); the ZIP is offered for download
+{ await page.evaluate(async () => { const P = await import('./js/project.js'); P.newProject(false);
+    for (const n of ['Lead', 'Bass']) { P.addTrack('midi'); const i = P.state.tracks.length - 1; P.renameTrack(i, n); const c = P.addClip(i, 0, P.BAR); c.notes.push({ t: 0, d: 480, p: 48, v: 0.8 }); P.touchClips(i); }
+    P.addAutoTrack({ kind: 0, strip: P.stripOf(0), param: 0, def: P.AUTO_VOL }, 'Lead Volume');   // the lane comes with a clip
+    P.emit('all'); for (const m of document.querySelectorAll('.menu, #layer .scrim')) m.remove(); });
+  await page.waitForTimeout(300);
+  await page.click('#logo2'); await page.waitForTimeout(350); await page.click('.u2m-t[data-k=aksi]'); await page.waitForTimeout(150);
+  await page.evaluate(() => [...document.querySelectorAll('#mm2 .u2m-tile')].find((x) => x.querySelector('b').textContent === 'Audio').click()); await page.waitForTimeout(400);
+  await page.evaluate(() => { const b = [...document.querySelectorAll('#layer .modal .b')].find((x) => x.textContent === 'Stem per track'); if (b) b.click(); });
+  const auto = await page.evaluate(async () => (await import('./js/project.js')).state.tracks.filter((t) => t.kind === 'auto' && t.clips.length).length);
+  const dl = page.waitForEvent('download', { timeout: 60000 }).catch(() => null);
+  await page.evaluate(() => [...document.querySelectorAll('#layer .modal button')].find((x) => x.textContent === 'Ekspor').click());
+  const d = await dl; const z = d ? fs.readFileSync(await d.path()) : Buffer.alloc(0), names = [];
+  for (let i = 0; i + 30 < z.length && z.readUInt32LE(i) === 0x04034b50; ) { const n = z.readUInt16LE(26 + i), x = z.readUInt16LE(28 + i), sz = z.readUInt32LE(18 + i); names.push(z.subarray(i + 30, i + 30 + n).toString()); i += 30 + n + x + sz; }
+  await page.waitForTimeout(300);
+  ok(auto === 1 && names.length === 2 && names.every((n) => /\/(Lead|Bass)\.wav$/.test(n)), `stem ZIP: one WAV per audio track, none for the automation lane (${names.join(', ') || 'no download'})`); }
 ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.slice(0, 2).join(' | ') : ''));
 await b.close(); server.close();
 console.log(bad ? `\n${bad} FAILED` : '\nMOBILEDAW 2 OK'); process.exit(bad ? 1 : 0);

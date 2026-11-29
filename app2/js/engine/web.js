@@ -602,11 +602,13 @@ export function createWebBackend() {
     inp.addEventListener('cancel', () => { inp.remove(); res([]); });
     inp.click();
   });
-  me.download = (path) => {
-    lib.rawGet(path).then((d) => {
+  // `data` (an ArrayBuffer or Blob the caller still holds): saved / offered as it is, without reading the file back (a big stem ZIP is
+  // not copied once more)
+  me.download = (path, data) => {
+    (data ? Promise.resolve(data) : lib.rawGet(path)).then((d) => {
       if (!d) return;
       if (isNativeApp()) { const dir = path.split('/').filter(Boolean).slice(0, -1).join('/'); nativeSave(dir || 'Exports', path.split('/').pop(), d); return; }
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([d])); a.download = path.split('/').pop(); document.body.append(a); a.click();
+      const a = document.createElement('a'); a.href = URL.createObjectURL(d instanceof Blob ? d : new Blob([d])); a.download = path.split('/').pop(); document.body.append(a); a.click();
       setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
     });
   };
@@ -759,11 +761,13 @@ export function createWebBackend() {
         if (st.cancel) result = { ok: false, cancelled: true, path: '', error: '' };
         else if (files.length === 1 && !job.zip) {
           const path = `${job.dir}/${files[0].name}`;
-          await lib.put(path, files[0].data); if (!FS.isDevice()) me.download(path);
+          await lib.put(path, files[0].data); if (!FS.isDevice()) me.download(path, files[0].data);
           result = { ok: true, cancelled: false, path, error: '' };
         } else if (job.zip || !FS.isDevice()) {
           const path = `${job.dir}/${job.name} stems.zip`, blob = makeZip(files.map((f) => ({ name: `${job.name}/${f.name}`, data: f.data })));
-          await lib.put(path, await blob.arrayBuffer()); if (!FS.isDevice()) me.download(path);
+          files.length = 0;                                  // the Blob holds the stems now: they go (a long song's stems are hundreds of MB on a phone)
+          const buf = await blob.arrayBuffer();
+          await lib.put(path, buf); if (!FS.isDevice()) me.download(path, isNativeApp() ? buf : blob);
           result = { ok: true, cancelled: false, path, error: '' };
         } else {
           for (const f of files) await lib.put(`${job.dir}/${job.name}/${f.name}`, f.data);

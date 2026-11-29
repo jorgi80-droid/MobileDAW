@@ -223,7 +223,7 @@ function exportWav() {
   };
   const itemsOf = () => {
     if (!o.stems) return [{ name: clean(name.value), kind: 'mix' }];
-    const it = state.tracks.map((t, i) => ({ name: t.name || 'Track ' + (i + 1), kind: 'track', idx: i })).filter((x) => state.tracks[x.idx].clips.length);
+    const it = state.tracks.map((t, i) => ({ name: t.name || 'Track ' + (i + 1), kind: 'track', idx: i })).filter((x) => state.tracks[x.idx].clips.length && state.tracks[x.idx].kind !== 'auto');   // an automation lane has no audio of its own (its stem would be silence)
     if (o.ret) state.returns.forEach((r, k) => { if ((r.devices || []).length && state.tracks.some((t) => (t.send && t.send[k] > 0) || t.out === k)) it.push({ name: r.name || 'Return ' + (k + 1), kind: 'return', idx: k }); });
     if (o.master) it.push({ name: 'Master', kind: 'mix' });
     return it;
