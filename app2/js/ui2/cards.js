@@ -511,6 +511,18 @@ export function instCard(i, t, api) {
   // Moisture's mini editor: its screen shows the amp envelope the card's faders shape (Env1: 35 attack, 36 hold, 37 decay, 38 sustain, 39 release)
   const hero = t.inst.type === 37 ? envScreen({ a: 35, h: 36, d: 37, s: 38, r: 39 }, mk, api.every)
     : real || (t.inst.type === 6 ? sfScreen(t, def, api.every) : fxDisplay({ def, d: null, family: 'inst', strip: i, every: api.every, get }));
+  if (t.inst.type === 38 && hero) {   // Harmor: the vocal-to-melody step right on the screen - load a WAV, then what the resynthesis found
+    const wav = api.extra.find((x) => x.chip === 'WAV'), box = h('div', { class: 'u2hm' });
+    const paint = () => {
+      const m = t.inst.hm, rp = m && m.report, nm = m && m.path ? String(m.path).split('/').pop() : '';
+      const key = nm + '|' + (rp ? rp.note + rp.partials : '');
+      if (box._k === key) return; box._k = key;
+      box.replaceChildren(...(m && m.src === 'audio'
+        ? [h('b', {}, nm), h('span', {}, rp ? (rp.pitched ? 'Nada ' + Math.round(rp.hz) + ' Hz \u00b7 ' + rp.partials + ' partial' : 'Tanpa nada: peta spektrum') : 'Resintesis aktif'), h('button', { class: 'u2hm-b', onclick: (e) => { e.stopPropagation(); if (wav) wav.fn(); } }, 'Ganti WAV')]
+        : [h('button', { class: 'u2hm-b big', onclick: (e) => { e.stopPropagation(); if (wav) wav.fn(); } }, 'Muat WAV vokal \u2192 melodi'), h('span', {}, 'Mainkan acapella sebagai synth di keyboard / piano roll')]));
+    };
+    paint(); api.every(600, paint); hero.append(box);
+  }
   const live = hero && midi ? liveLayer(i, -1, api.every) : null;   // level / stereo / spectrum of the track's sound on the tabs about them
   if (live) { hero.append(live); hero.classList.add('haslive'); }
   const onTab = (gi) => { if (real && real.setTab) { const nm = groups[gi] ? groups[gi][0] : ''; const pg = PAGEOF[t.inst.type] && PAGEOF[t.inst.type](nm); if (pg) real.setTab(pg[0], pg[1]); else real.setTab(tmap ? (tmap[gi] ?? 0) : 0); } if (live) live.setMode(modeFor(groups[gi] && groups[gi][0], 'inst')); };
