@@ -60,7 +60,9 @@ export function tabView(groups, mk, family, every) {
     g.clearRect(0, 0, W, H); if (!kind) return;
     const cs = getComputedStyle(cv), col = cs.getPropertyValue('--cc').trim() || '#9ad', ink = cs.getPropertyValue('--text').trim() || '#eee';
     const L = vals(), F = (px) => `${px * d}px system-ui, sans-serif`;
-    const pad = 10 * d, top = 46 * d, x0 = pad, x1 = W - pad, y0 = top, y1 = H - 14 * d;
+    // the drawing starts under the card's title bar wherever this screen sits
+    const hd = cv.closest('.u2s') && cv.closest('.u2s').querySelector(':scope > .u2c-h'), hb = hd ? (hd.getBoundingClientRect().bottom - r.top) * d : 0;
+    const pad = 10 * d, top = Math.max(26 * d, hb + 18 * d), x0 = pad, x1 = W - pad, y0 = top, y1 = H - 14 * d;
     g.strokeStyle = ink; g.globalAlpha = 0.12; g.lineWidth = d; g.strokeRect(x0, y0, x1 - x0, y1 - y0); g.globalAlpha = 1;
     g.font = F(10); g.fillStyle = ink; g.globalAlpha = 0.7; g.textAlign = 'left'; g.fillText(groups[gi][0], x0, y0 - 6 * d); g.globalAlpha = 1;
     const line = (pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.strokeStyle = col; g.lineWidth = 1.8 * d; g.stroke(); };
@@ -116,6 +118,12 @@ export function tabView(groups, mk, family, every) {
       g.fillStyle = col; g.globalAlpha = 0.2; g.fillRect(cx - spread, cy - 10 * d, spread * 2, 20 * d); g.globalAlpha = 1;
       for (const [s, t] of [[-1, 'L'], [1, 'R']]) { g.fillStyle = col; g.beginPath(); g.arc(cx + s * spread, cy, 7 * d, 0, 7); g.fill(); lab(t, cx + s * spread, cy + 22 * d); }
       lab((wd ? wd.txt : '') + (pn ? '  ·  Pan ' + pn.txt : ''), x0, y1 + 11 * d, 'left');
+    } else if (kind === 'list') {   // a note effect's tab: its own parameters and their values, one row each
+      g.textBaseline = 'middle'; const rows = L.slice(0, Math.max(1, Math.floor((y1 - y0) / (20 * d)))), rh = Math.min(24 * d, (y1 - y0) / rows.length);
+      rows.forEach((x, k) => { const y = y0 + rh * (k + 0.5); g.font = F(11); g.fillStyle = ink; g.globalAlpha = 0.65; g.textAlign = 'left'; g.fillText(x.n, x0 + 4 * d, y);
+        g.globalAlpha = 1; g.font = `600 ${12 * d}px system-ui, sans-serif`; g.fillStyle = col; g.textAlign = 'right'; g.fillText(x.txt, x1 - 4 * d, y);
+        if (k) { g.globalAlpha = 0.08; g.fillStyle = ink; g.fillRect(x0, y0 + rh * k, x1 - x0, d); g.globalAlpha = 1; } });
+      g.textBaseline = 'alphabetic';
     } else {   // level bars
       const B = L.filter((x) => /mix|wet|dry|gain|output|level|volume/i.test(x.n)).slice(0, 5); if (!B.length) return;
       const bw = (x1 - x0) / B.length;
@@ -127,7 +135,9 @@ export function tabView(groups, mk, family, every) {
     const k = n === 0 ? null : tabKind(groups[gi][0], groups[gi][1].map((q) => String(mk.def(q).n)));
     // the module's display already shows its own kind - except dynamics split over several band tabs (Multiband: each band's own curve)
     const many = k === 'dyn' && groups.filter((gr) => tabKind(gr[0], gr[1].map((q) => String(mk.def(q).n))) === 'dyn').length > 1;
-    kind = k && (k !== own || many) && drawable(k, vals()) ? k : null; cv.classList.toggle('on', !!kind); t0 = performance.now(); draw();
+    kind = k && (k !== own || many) && drawable(k, vals()) ? k : null;
+    if (!kind && family === 'flmnote' && n > 0) kind = 'list';   // a note effect's later tabs list their own values
+    cv.classList.toggle('on', !!kind); t0 = performance.now(); draw();
   };
   every(50, () => { if (kind && cv.isConnected) draw(); });
   return cv;
