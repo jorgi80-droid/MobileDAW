@@ -256,7 +256,8 @@ function body(key, groups, mk, every, bigTabs, onTab) {
     if (mk.cols) {   // an instrument: columns across the whole panel, one kind each: switches, lists, knobs (stacked), sliders
       const of = (c) => ctl.filter((x) => x.c.classList.contains(c)).map((x) => x.c), tg = of('u2t'), st = of('u2st'), kn = of('u2d'), vs = of('u2vs');
       const rest = ctl.map((x) => x.c).filter((c) => !tg.includes(c) && !st.includes(c) && !kn.includes(c) && !vs.includes(c));
-      parts.push(h('div', { class: 'u2cols' }, tg.length ? h('div', { class: 'u2col tg' }, ...tg) : null, ...st, ...rest, kn.length ? h('div', { class: 'u2col kn' }, ...kn) : null, ...vs));
+      const ls = mk.cols === 'fx' && rest.length ? [h('div', { class: 'u2col ls' }, ...rest)] : rest;   // an effect's lists: one column of fields
+      parts.push(h('div', { class: 'u2cols' + (mk.cols === 'fx' ? ' fx' : '') }, tg.length ? h('div', { class: 'u2col tg' }, ...tg) : null, ...st, ...ls, kn.length ? h('div', { class: 'u2col kn' }, ...kn) : null, ...vs));
     } else if (env || rows.length || dials.length || sliders.length) parts.push(h('div', { class: 'u2c-dials' }, ...(env ? [env] : []), ...rows, ...dials, ...sliders));
     grid.replaceChildren(...parts); fit();
     const dl = grid.firstElementChild; if (dl && shownOnce) { dl.classList.remove('swap'); void dl.offsetWidth; dl.classList.add('swap'); } shownOnce = true;
@@ -271,8 +272,9 @@ function body(key, groups, mk, every, bigTabs, onTab) {
       const hh = Math.floor(Math.min(card.getBoundingClientRect().bottom, sc.getBoundingClientRect().bottom) - 8 - cl.getBoundingClientRect().top); if (!(hh > 40)) return;
       if (cl.style.height !== hh + 'px') cl.style.height = hh + 'px';
       const kn = cl.querySelector('.u2col.kn'), tg = cl.querySelector('.u2col.tg');
-      if (kn) { const n = kn.children.length, r = Math.max(1, Math.min(n >= (hh >= 130 ? 4 : 6) ? 2 : 1, Math.floor(hh / 64))), c = Math.ceil(n / r);
-        if (kn.style.getPropertyValue('--kr') !== String(r)) kn.style.setProperty('--kr', String(r)); kn.style.flexGrow = String(c); kn.style.minWidth = (c * 64) + 'px'; }
+      const fx = cl.classList.contains('fx');
+      if (kn) { const n = kn.children.length, r = Math.max(1, Math.min(fx ? (n >= 3 ? 3 : 1) : n >= (hh >= 130 ? 4 : 6) ? 2 : 1, Math.floor(hh / (fx ? 60 : 64)))), c = Math.ceil(n / r);
+        if (kn.style.getPropertyValue('--kr') !== String(r)) kn.style.setProperty('--kr', String(r)); kn.style.flexGrow = fx ? '0' : String(c); kn.style.minWidth = (c * (fx ? 60 : 64)) + 'px'; }
       if (tg) { const n = tg.children.length, r = Math.max(1, Math.min(n, Math.floor((hh + 5) / 33))), c = Math.ceil(n / r);
         if (tg.style.getPropertyValue('--tr') !== String(r)) tg.style.setProperty('--tr', String(r)); tg.style.flexGrow = "0"; tg.style.minWidth = (c * 92 + (c - 1) * 5) + 'px'; }
       return;
@@ -403,7 +405,7 @@ export function fxCard(i, d, di, n, api) {
     const auto = wet && k === 'gain' ? null : (rect) => offerAutomation(rect, { kind: 4, strip: P.stripOf(i), devId: d.id, param: wet ? MIX_P : k, def: p }, `${api.stripName(i)} • ${def.name} ${p.n}`);
     return control(p, wet ? p.n : tidy(names[k] || p.n, pf), () => get(k), set, auto, 'fx');
   };
-  mk.get = get; mk.def = pdef;
+  mk.get = get; mk.def = pdef; mk.cols = 'fx';   // compact columns, like an instrument's panel
   const kids = [];
   if (d.type === 16) kids.push(h('div', { class: 'u2c-cta' }, h('p', {}, 'Meter, spektrum, osiloskop dan stereo di satu jendela.'), h('button', { class: 'u2btn fill', onclick: () => api.openWindow() }, 'Buka MiniMeters')));
   // the module's own display (real formulas, real parameters) when it has one, else the card's drawn graphic

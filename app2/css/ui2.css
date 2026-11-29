@@ -1421,3 +1421,31 @@ html.ui2 .m2-fad em::after { display: none !important; }
 .u2c.v3:not(.inst) .u2c-dials > .u2d { container-type: size; min-height: 0; justify-content: center !important; gap: 2px !important; padding: 3px 2px !important; }
 .u2c.v3:not(.inst) .u2c-dials > .u2d svg { width: clamp(30px, min(100cqw - 14px, 100cqh - 30px), 64px) !important; height: clamp(30px, min(100cqw - 14px, 100cqh - 30px), 64px) !important; flex: none; }
 .u2c.v3:not(.inst) .u2c-dials > .u2d .n, .u2c.v3:not(.inst) .u2c-dials > .u2d .v { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ===== compact effect panel: columns sized to their content (switch chips | fields | knobs | faders), small tiles ===== */
+.u2cols.fx { min-width: 0 !important; gap: 5px; }
+.u2cols.fx > * { flex: 0 0 auto !important; }
+.u2cols.fx .u2d, .u2cols.fx > .u2vs, .u2cols.fx .u2col.ls > * { border-radius: 12px !important; background: rgba(255, 255, 255, .045) !important; }
+.u2cols.fx .u2col.kn { grid-auto-columns: 60px !important; gap: 5px; flex-grow: 0 !important; }
+.u2cols.fx .u2d { padding: 2px 1px !important; gap: 1px !important; }
+.u2cols.fx .u2d svg { width: clamp(26px, min(100cqw - 10px, 100cqh - 26px), 56px) !important; height: clamp(26px, min(100cqw - 10px, 100cqh - 26px), 56px) !important; }
+.u2cols.fx .u2d .n { font-size: 9.5px !important; line-height: 1.05 !important; }
+.u2cols.fx .u2d .v { font-size: 10.5px !important; line-height: 1.05 !important; }
+.u2cols.fx > .u2vs { flex: 0 0 48px !important; min-width: 48px !important; }
+.u2cols.fx .u2col.ls { display: flex; flex-direction: column; justify-content: center; gap: 5px; width: max-content; max-width: 210px; }
+.u2cols.fx .u2col.ls > .u2seg-f { height: auto !important; padding: 5px 8px 6px !important; gap: 4px !important; grid-column: auto !important; }
+.u2cols.fx .u2col.ls > .u2seg-f .u2seg { height: 26px !important; }
+.u2cols.fx .u2col.ls > .u2seg-f .u2seg button { font-size: 10.5px !important; padding: 0 7px !important; }
+.u2cols.fx .u2col.ls > .u2dd { min-height: 0 !important; height: auto !important; padding: 6px 10px !important; min-width: 120px; grid-column: auto !important; }
+.u2cols.fx .u2col.ls > .u2dd > b { font-size: 12px !important; }
+/* switch chips for effects too */
+.u2c.v3 .u2cols.fx .u2col.tg { flex: 0 0 auto !important; display: grid; grid-template-rows: repeat(var(--tr, 1), 28px); grid-auto-flow: column; grid-auto-columns: 92px; align-content: center; gap: 5px; }
+.u2c.v3 .u2cols.fx .u2t { height: 28px; padding: 0 8px !important; gap: 6px; border-radius: 9px; background: rgba(255, 255, 255, .06); justify-content: flex-start; display: flex; align-items: center; }
+.u2c.v3 .u2cols.fx .u2t .u2sw { display: none; }
+.u2c.v3 .u2cols.fx .u2t::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, .22); }
+.u2c.v3 .u2cols.fx .u2t > span { flex: 1 1 0; width: 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 600 10.5px/1 var(--font) !important; color: color-mix(in srgb, var(--text) 62%, transparent) !important; text-align: left; }
+.u2c.v3 .u2cols.fx .u2t.on { background: color-mix(in srgb, var(--ccm, var(--accent)) 22%, rgba(255, 255, 255, .04)); }
+.u2c.v3 .u2cols.fx .u2t.on::before { background: var(--ccm, var(--accent)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ccm, var(--accent)) 30%, transparent); }
+.u2c.v3 .u2cols.fx .u2t.on > span { color: var(--text) !important; }
+.u2c.v3:not(.inst) .u2c-p { width: max-content; }
+.u2c.v3 .u2cols.fx { display: flex; align-items: stretch; box-sizing: border-box; }
