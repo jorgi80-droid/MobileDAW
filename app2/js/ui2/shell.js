@@ -355,8 +355,8 @@ function placeBub() {   // the bubbles float just above the selected clip (below
 }
 
 // ------------------------------------------------------------------ main menu (logo button, panel from the right)
-let logo, mm, mmBody, mmTab = 'lagu', tools = null, title = null;
-const TABS = [['lagu', 'LAGU'], ['proyek', 'PROYEK'], ['ekspor', 'EKSPOR'], ['atur', 'PENGATURAN'], ['bantu', 'BANTUAN']];
+let logo, mm, mmBody, mmTab = 'lagu', mmQuery = '', tools = null, title = null;
+const TABS = [['lagu', 'LAGU'], ['proyek', 'PROYEK'], ['aksi', 'AKSI CEPAT'], ['atur', 'PENGATURAN'], ['bantu', 'BANTUAN']];
 function buildMenu() {
   mm = h('div', { id: 'mm2', 'aria-hidden': 'true' });
   const scrim = h('div', { class: 'u2m-scrim' }), pan = h('aside', { class: 'u2m-pan' });
@@ -377,29 +377,49 @@ function renderMenu() {
   for (const b of mm.querySelectorAll('.u2m-t')) b.classList.toggle('on', b.dataset.k === mmTab);
   mmBody.replaceChildren();
   const B = mmBody, done = (fn) => () => { closeMenu(); fn(); };
-  if (mmTab === 'lagu') {
-    B.append(h('div', { class: 'u2m-grid' }, big('Lagu baru', done(() => PM.newProjectDialog())), big('Buka…', done(() => BR.openBrowser('proj'))), big('Impor…', done(() => api.importDialog()))));
-    const L = PM.recent();
-    B.append(h('h3', null, 'Terakhir dibuka'));
-    if (!L.length) B.append(h('p', { class: 'u2m-dim' }, 'Belum ada lagu tersimpan. Simpan lagu dari tab PROYEK.'));
-    const list = h('div', { class: 'u2m-list' });
-    for (const n of L.slice(0, 30)) { const it = h('button', { class: 'u2m-song' }, h('b', null, n), h('span', null, n === state.projectName ? 'sedang dibuka' : '')); it.onclick = done(() => PM.openProject(n).then((r) => PM.openedToast(r))); list.append(it); }
-    B.append(list);
-  } else if (mmTab === 'proyek') {
-    B.append(h('div', { class: 'u2m-grid' }, big('Simpan', done(() => QS.quickSave())), big('Simpan sebagai…', done(() => QS.saveAs())), big('Render cepat', done(() => api.exportWav()))));
+  if (mmTab === 'lagu') {   // the song that is open: save it, its facts, the tempo
+    B.append(h('div', { class: 'u2m-grid' }, big('Simpan', done(() => QS.quickSave()), 'fill'), big('Simpan sebagai…', done(() => QS.saveAs())), big('Lagu baru…', done(() => PM.newProjectDialog()))));
     const end = state.tracks.reduce((m, t) => t.clips.reduce((a, c) => Math.max(a, c.start + c.len), m), 0);
     const bpmV = h('button', { class: 'u2m-fld' }, state.bpm.toFixed(1) + ' BPM'); bpmV.onclick = done(() => PN.openTempoPanel());
     const step = (d) => () => { P.setBpm(clamp(Math.round(state.bpm) + d, 20, 999)); bpmV.textContent = state.bpm.toFixed(1) + ' BPM'; };
     const nm = h('button', { class: 'u2m-fld' }, state.projectName || 'Tanpa nama'); nm.onclick = () => ask('Nama lagu', state.projectName, (v) => { if (v && v.trim()) { state.projectName = v.trim(); renderMenu(); } });
-    B.append(h('h3', null, 'Info lagu'),
+    B.append(h('h3', null, 'Lagu yang terbuka'),
       row('Nama', nm),
+      row('Status', h('span', { class: 'u2m-v' }, QS.isDirty() ? 'Belum disimpan' : 'Tersimpan')),
       row('Panjang', h('span', { class: 'u2m-v' }, fmtLen(P.tickToSec(end)))),
       row('Tempo', big('−', step(-1), 'sq'), bpmV, big('+', step(1), 'sq')),
       row('Track', h('span', { class: 'u2m-v' }, String(state.tracks.length))),
       row('Sample rate', h('span', { class: 'u2m-v' }, (api.sampleRate() || 48000).toLocaleString('id-ID') + ' Hz')));
-  } else if (mmTab === 'ekspor') {
-    B.append(h('div', { class: 'u2m-grid' }, big('Audio (WAV / MP3 / stem)', done(() => api.exportWav())), big('MIDI (.mid)', done(() => api.exportMidi())), big('Proyek (.mdaw)', done(() => api.exportMdaw())), big('ZIP (lagu + sample)', done(() => api.exportZip()))));
-    B.append(h('p', { class: 'u2m-dim' }, 'Semua berkas disimpan di folder MobileDAW di perangkat. Tidak butuh internet.'));
+  } else if (mmTab === 'proyek') {   // every project on the device (newest first), searchable; tap = open, ⋯ = duplicate / rename / delete
+    const q = h('input', { type: 'search', class: 'u2m-q', placeholder: 'Cari proyek…', value: mmQuery });
+    const list = h('div', { class: 'u2m-list' });
+    const fill = () => {
+      const all = PM.allProjects(), f = mmQuery.trim().toLowerCase(), L = f ? all.filter((x) => x.name.toLowerCase().includes(f)) : all;
+      list.replaceChildren(...(L.length ? L.map((x) => {
+        const more = h('button', { class: 'u2m-more', 'aria-label': 'Aksi proyek ' + x.name }); more.innerHTML = IC.more;
+        more.onclick = (e) => { e.stopPropagation(); const r = more.getBoundingClientRect(); menu(PM.projectActions(x.name, () => renderMenu()), r.left - 160, r.bottom); };
+        const it = h('div', { class: 'u2m-song' + (x.name === state.projectName ? ' cur' : '') }, h('div', { class: 'tx' }, h('b', null, x.name), h('span', null, [x.name === state.projectName ? 'sedang dibuka' : '', x.when, x.size].filter(Boolean).join(' \u00b7 '))), more);
+        it.onclick = done(() => PM.openProject(x.name).then((r) => PM.openedToast(r)));
+        return it;
+      }) : [h('p', { class: 'u2m-dim' }, f ? 'Tidak ada proyek dengan nama itu.' : 'Belum ada proyek tersimpan. Simpan lagu dari tab LAGU.')]));
+    };
+    q.oninput = () => { mmQuery = q.value; fill(); };
+    B.append(h('div', { class: 'u2m-bar' }, q, big('Proyek baru…', done(() => PM.newProjectDialog()), 'fill'), big('Demo…', done(() => BR.openBrowser('proj')))), list);
+    fill();
+  } else if (mmTab === 'aksi') {   // quick actions: bring files in, send the song out (separate from the project list)
+    const tile = (t, sub, fn) => { const b = h('button', { class: 'u2m-tile' }, h('b', null, t), h('span', null, sub)); b.onclick = done(fn); return b; };
+    B.append(h('h3', null, 'Impor'), h('div', { class: 'u2m-tiles' },
+      tile('FL Studio Mobile', '.flm, .zip', () => api.importDialog()),
+      tile('FL Studio / Ableton', '.flp, .als', () => api.importDialog()),
+      tile('Proyek MobileDAW', '.mdaw, .zip', () => api.importMdaw()),
+      tile('MIDI', '.mid ke track', () => api.importMidi()),
+      tile('Audio / sample', 'WAV, MP3, FLAC, OGG', () => api.importAudio())));
+    B.append(h('h3', null, 'Ekspor'), h('div', { class: 'u2m-tiles' },
+      tile('Audio', 'WAV, MP3, stem per track', () => api.exportWav()),
+      tile('MIDI', '.mid', () => api.exportMidi()),
+      tile('Proyek', '.mdaw', () => api.exportMdaw()),
+      tile('Paket ZIP', 'lagu + semua sample', () => api.exportZip())));
+    B.append(h('p', { class: 'u2m-dim' }, 'Semua berkas ada di folder MobileDAW di perangkat. Tidak butuh internet.'));
   } else if (mmTab === 'atur') {
     const seg = (vals, cur, fn) => h('div', { class: 'u2m-seg' }, ...vals.map(([v, n]) => { const b = h('button', { class: cur === v ? 'on' : '' }, n); b.onclick = () => fn(v); return b; }));
     const th = h('button', { class: 'u2m-fld' }, THEME_NAMES[currentTheme()] || currentTheme());

@@ -490,8 +490,8 @@ function tabFiles(list, headEl) {
     const isPreset = path.startsWith('/Presets/');
     const out = [], hd = [], fi = FS.info(), fb = folderBar();
     hd.push(h('div', { class: 'ftb' }, fb.dot, places, h('div', { class: 'ftools' },
-      h('button', { class: 'chip', 'aria-label': 'Folder baru', title: 'Folder baru', onclick: () => newFolderIn(path) }, '+'),
-      !isPreset ? h('button', { class: 'chip' + (selMode ? ' on' : ''), 'aria-label': 'Pilih beberapa file', title: 'Pilih beberapa file', onclick: () => { selMode = !selMode; picked.clear(); render(); } }, '\u2611') : null,
+      h('button', { class: 'chip', 'aria-label': 'Folder baru', title: 'Folder baru', onclick: () => newFolderIn(path) }, '+ Folder'),
+      !isPreset ? h('button', { class: 'chip' + (selMode ? ' on' : ''), 'aria-label': 'Pilih beberapa file', title: 'Pilih beberapa file', onclick: () => { selMode = !selMode; picked.clear(); render(); } }, selMode ? 'Selesai pilih' : 'Pilih') : null,
       fi.mode !== 'device' ? h('button', { class: 'chip', onclick: doImport }, 'Impor') : null)));
     if (fb.warn) hd.push(fb.warn);
     if (path !== topOf) {                          // breadcrumb only inside a sub folder (the top folder is already shown in the strip above)

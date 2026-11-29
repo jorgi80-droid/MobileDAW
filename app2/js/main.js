@@ -526,7 +526,9 @@ function boot() {
   });
   UI2.initUi2({   // MobileDAW 2: the touch frame (js/ui2/shell.js) around the arrangement, editors and devices
     showView, getView: () => view, showTab, getTab: () => tab, setShut, isShut: () => $('#view-arr').classList.contains('shut'), openEditor,
-    toggleRec, exportWav, exportMidi, exportMdaw, exportZip, importDialog: () => IMP.importDialog(), openSettings,
+    toggleRec, exportWav, exportMidi, exportMdaw, exportZip, importDialog: () => IMP.importDialog(), importMidi, openSettings,
+    importMdaw: async () => { const f = await eng.importFiles('.mdaw,.zip'); if (f && f.length) { toast(f.length + ' proyek diimpor ke daftar Proyek.'); return true; } return false; },
+    importAudio: () => BR.openBrowser('file'),
     tutorial: () => import('./tutorial.js').then((m) => m.tutorialMenu()), about: openSettings, sampleRate: () => (eng.info() || {}).sampleRate,
   });
   $('#btn-max').onclick = () => { const c = $('#view-arr').classList; setMax(!(c.contains('max') || c.contains('half'))); };

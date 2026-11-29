@@ -101,8 +101,12 @@ if (items.includes('Salin ke playhead')) {
 // main menu
 await page.click('#logo2'); await page.waitForTimeout(400);
 ok(await page.evaluate(() => document.querySelector('#mm2').classList.contains('open') && document.querySelectorAll('#mm2 .u2m-t').length === 5), 'the logo button opens the main menu (5 tabs)');
+await page.click('.u2m-t[data-k=lagu]'); await page.waitForTimeout(150);
+ok(await page.evaluate(() => /Lagu yang terbuka/.test(document.querySelector('#mm2 .u2m-body').textContent)), 'LAGU shows the open song (save, info, tempo)');
 await page.click('.u2m-t[data-k=proyek]'); await page.waitForTimeout(150);
-ok(await page.evaluate(() => /Info lagu/.test(document.querySelector('#mm2 .u2m-body').textContent)), 'PROYEK shows the song info');
+ok(await page.evaluate(() => !!document.querySelector('#mm2 .u2m-q') && !!document.querySelector('#mm2 .u2m-list')), 'PROYEK lists every project with a search field');
+await page.click('.u2m-t[data-k=aksi]'); await page.waitForTimeout(150);
+ok(await page.evaluate(() => document.querySelectorAll('#mm2 .u2m-tile').length >= 9 && /Impor/.test(document.querySelector('#mm2 .u2m-body').textContent) && /Ekspor/.test(document.querySelector('#mm2 .u2m-body').textContent)), 'AKSI CEPAT holds the import / export actions apart from the projects');
 await page.click('.u2m-x'); await page.waitForTimeout(350);
 ok(!(await page.evaluate(() => document.querySelector('#mm2').classList.contains('open'))), 'the ✕ closes it');
 

@@ -1538,3 +1538,45 @@ html.ui2 .m2-pv { min-width: 24px; font-size: 10.5px; }
 html.ui2 .ae-info { cursor: pointer; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); padding-right: 28px !important; }
 html.ui2 .ae-info > span { padding: 4px 9px; border-radius: 999px; background: color-mix(in srgb, var(--text) 7%, transparent); }
 html.ui2 .ae-info:active > span { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+/* smooth motion: a fader slides and a ring turns to a value set from outside (undo, automation, preset); a finger drag stays direct
+   (the value then changes every frame, faster than the 120 ms glide) */
+@property --u { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --a { syntax: '<angle>'; inherits: true; initial-value: 0deg; }
+html.ui2 .m2-fad, html.ui2 .tc-vol { transition: --u calc(.12s * var(--anim, 1)) ease-out; }
+html.ui2 .u2ring, html.ui2 .tc-pan.tc-ring { transition: --a calc(.12s * var(--anim, 1)) ease-out; }
+html.reduce-motion .m2-fad, html.reduce-motion .tc-vol, html.reduce-motion .u2ring { transition: none !important; }
+
+/* ===== main menu: the project list (search, rows with date / size and ⋯), quick-action tiles ===== */
+#mm2 .u2m-bar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+#mm2 .u2m-bar .u2m-big { flex: none; width: auto; min-height: 40px; height: 40px; padding: 0 16px; }
+#mm2 .u2m-q { flex: 1; min-width: 0; height: 40px; border-radius: 20px; border: 0; padding: 0 16px; background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); font: 500 14px/1 var(--font); }
+#mm2 .u2m-list { display: flex; flex-direction: column; gap: 4px; }
+#mm2 .u2m-song { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 6px 6px 6px 14px; border-radius: 14px; background: color-mix(in srgb, var(--text) 4%, transparent); cursor: pointer; }
+#mm2 .u2m-song:active { background: color-mix(in srgb, var(--text) 10%, transparent); }
+#mm2 .u2m-song.cur { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+#mm2 .u2m-song .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+#mm2 .u2m-song .tx b { font: 600 14px/1.2 var(--font); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#mm2 .u2m-song .tx span { font: 500 11.5px/1.2 var(--font); color: var(--dim); }
+#mm2 .u2m-more { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 0; background: transparent; color: var(--text); display: grid; place-items: center; }
+#mm2 .u2m-more svg { width: 20px; height: 20px; fill: currentColor; }
+#mm2 .u2m-more:active { background: color-mix(in srgb, var(--text) 10%, transparent); }
+#mm2 .u2m-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-bottom: 6px; }
+#mm2 .u2m-tile { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; min-height: 62px; padding: 10px 14px; border: 0; border-radius: 16px; background: var(--m3-tonal); color: var(--text); text-align: left; }
+#mm2 .u2m-tile b { font: 600 14px/1.2 var(--font); }
+#mm2 .u2m-tile span { font: 500 11.5px/1.2 var(--font); color: color-mix(in srgb, var(--text) 66%, transparent); }
+#mm2 .u2m-tile:active { background: var(--accent); color: var(--accent-ink, #111); }
+#mm2 .u2m-big.fill { background: var(--accent) !important; color: var(--accent-ink, #111) !important; }
+
+/* ===== browser: wider (a sidebar of libraries and places, then the list), a full-width search, labelled tools ===== */
+html.ui2 #browser { width: min(700px, 76vw) !important; }
+html.ui2 #browser .bside { width: 148px !important; }
+html.ui2 #browser .bmain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px !important; }
+html.ui2 #browser .sbar { height: 42px; border-radius: 21px !important; }
+html.ui2 #browser .ftb { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+html.ui2 #browser .ftools { display: flex; gap: 6px; margin-left: auto; }
+html.ui2 #browser .ftb .chip, html.ui2 #browser .fcr .chip { height: 32px; padding: 0 14px; border-radius: 16px; font: 600 12px/1 var(--font); background: var(--m3-tonal); color: var(--text); border: 0; }
+html.ui2 #browser .ftb .chip.on { background: var(--accent); color: var(--accent-ink, #111); }
+html.ui2 #browser .blist > .row { min-height: 54px; border-radius: 14px; }
+html.ui2 #browser .hint { border-radius: 14px; padding: 12px 14px; line-height: 1.45; }
+html.ui2 #layer > .modal.big { transform: translateX(-50%) !important; }
+html.ui2 #layer > .modal.big > .prefs { overflow-y: auto; min-height: 0; }

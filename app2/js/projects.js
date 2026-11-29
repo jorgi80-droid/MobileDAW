@@ -19,6 +19,15 @@ export function noteRecent(name) {
   const r = (Array.isArray(prefs.recent) ? prefs.recent : []).filter((x) => x !== name);
   r.unshift(name); prefs.recent = r.slice(0, 8); savePrefs();
 }
+// every project in Projects (newest first): name, when it was saved, its size; autosave and backups are left out
+export function allProjects() {
+  const d = eng.listDir(dir()), items = ((d && d.items) || []).filter((x) => !x.dir && /\.mdaw$/i.test(x.name) && !QS.isHiddenProject(x.name));
+  const rec = recent(), when = (t) => { if (!t) return ''; const d0 = new Date(t > 1e12 ? t : t * 1000); return isNaN(d0) ? '' : d0.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }); };
+  const kb = (b) => (b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : b > 0 ? Math.max(1, Math.round(b / 1024)) + ' KB' : '');
+  const L = items.map((x) => ({ name: x.name.replace(/\.mdaw$/i, ''), t: x.mtime || x.time || 0, when: when(x.mtime || x.time), size: kb(x.size || 0) }));
+  const ri = (n) => { const k = rec.indexOf(n); return k < 0 ? 1e9 : k; };
+  return L.sort((a, b) => (b.t - a.t) || (ri(a.name) - ri(b.name)) || a.name.localeCompare(b.name));
+}
 export const recent = () => (Array.isArray(prefs.recent) ? prefs.recent : []).filter((n) => exists(n));
 
 // A project imported from FL Studio Mobile before its modules ran on their own DSP: offer to switch them (fxmap.js upgradeFlmJson). Only the
