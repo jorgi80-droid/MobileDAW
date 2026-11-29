@@ -291,6 +291,21 @@ function colsWidth(keys, mk, hh) {
 // A card is as wide as its widest tab (it never jumps between tabs), so a tab with two or three controls (Output: Mix + Gain, Sync, Key...)
 // left most of the panel empty. Neighbouring tabs share one page while they fit that width ("Pre-Delay · Output"): fewer, full pages,
 // every control still there. Each control keeps its own group's prefix / options; the page's displays follow its first group.
+// a module's Ableton layout scaled (zoom: touch targets scale with it) to the height its card has: its natural height is measured once at
+// zoom 1, then the zoom follows the box (a panel still opening, a resized rack) - checked on resize and every half second, written only on change
+function fitZoom(box, el, every) {
+  let nat = 0;
+  const fit = () => {
+    if (!box.isConnected || !box.offsetParent) return;
+    if (!nat) { el.style.zoom = ''; nat = el.scrollHeight; }
+    const H = box.clientHeight; if (!(H > 40) || !nat) return;
+    const z = nat > H + 1 ? Math.max(0.6, Math.floor(H / nat * 1000) / 1000) : 1, cur = +el.style.zoom || 1;
+    if (Math.abs(z - cur) > 0.004) el.style.zoom = z === 1 ? '' : String(z);
+  };
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => requestAnimationFrame(fit)).observe(box);
+  setTimeout(fit, 60); setTimeout(fit, 400); every(500, fit);
+  el.addEventListener('click', () => setTimeout(() => { nat = 0; fit(); }, 60));   // a page of the layout changed: its height may have too
+}
 const PACK_HH = 190, OUT_W = 58;
 const cardCap = () => Math.max(300, Math.round(typeof window !== 'undefined' ? window.innerWidth : 900) - 330);   // OUT_W: the Mix / Gain column of an effect   // the panel height the packing plans for (a phone held sideways); a shorter panel scrolls the page inside the card
 function packTabs(groups, mk) {
@@ -492,9 +507,7 @@ export function fxCard(i, d, di, n, api) {
       if (kv.draw) api.every(120, () => { try { kv.draw(); } catch (_) { /* a display that cannot draw yet */ } });
       const box = h('div', { class: 'u2k fw-body' }, kv.el);
       // the layout is drawn for a taller panel: it is scaled (zoom, so touch targets scale with it) to the height the card has
-      const fit = () => { if (!box.isConnected) return; kv.el.style.zoom = ''; const H = box.clientHeight, need = kv.el.scrollHeight; if (H > 40 && need > H + 1) kv.el.style.zoom = String(Math.max(0.6, Math.floor(H / need * 1000) / 1000)); };
-      if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => requestAnimationFrame(fit)).observe(box);
-      setTimeout(fit, 60); setTimeout(fit, 400);
+      fitZoom(box, kv.el, api.every);
       return h('div', { class: 'card u2c v4 fx' + (off ? ' off' : ''), style: '--cc:' + cat[1] }, head,
         h('div', { class: 'u2k-row' }, box, outs.length ? h('div', { class: 'u2k-out' }, ...outs) : null));
     }
@@ -545,6 +558,20 @@ export function instCard(i, t, api) {
       menu(pr.map((q, k) => ({ label: nm(q), check: k === (t.inst.sf.preset || 0), fn: () => P.setSfPreset(i, k) })), r.left, r.top - 8); } }, nm(cur)));
   }
   for (const x of api.extra.slice(0, 1)) foot.push(h('button', { class: 'u2chip', onclick: (e) => x.fn(e.currentTarget.getBoundingClientRect()) }, x.chip || x.label.replace(/\u2026$/, '').replace(/^Zona sample$/, 'Zona')));
+  // v4: the instrument's Ableton Live layout (as MobileDAW 1 draws it: its displays with the values under them, its pages) in the Material
+  // You card the effects use - the title bar (name, Preset / Sample chips, the menu in the top-right corner) above
+  if (t.kind !== 'drum' && def.view === 'kit' && !t.inst.missing && !api.v3 && t.inst.type !== 37 && t.inst.type !== 38) {   // Moisture / Harmor: plugin-size editors, their mini editor stays
+    let kv = null; try { kv = instKitView(i, t, api.every); } catch (e) { console.error('instkit', e); }
+    if (kv && kv.el) {
+      const box = h('div', { class: 'u2k fw-body' }, kv.el);
+      fitZoom(box, kv.el, api.every);
+      if (kv.draw) api.every(120, () => { try { kv.draw(); } catch (_) { /* a display that cannot draw yet */ } });
+      if (midi) foot.push(h('button', { class: 'u2chip kbd', 'aria-label': 'Keyboard', onclick: (e) => { e.stopPropagation(); const b = document.querySelector('#bar2 [aria-label="Keyboard"]'); if (b) b.click(); } }, 'Keys'));   // the keyboard panel (the card is the layout's height)
+      const chips = foot.length ? h('div', { class: 'u2c-chips u2k-chips' }, ...foot) : null;
+      const hd = h('div', { class: 'u2c-h' }, ...[...head.childNodes].filter((n) => !n.classList || !n.classList.contains('u2c-more')), chips, head.querySelector('.u2c-more'));
+      return h('div', { class: 'card u2c v4 inst', style: '--cc:' + (t.color ? tone(t.color) : 'var(--accent)') }, hd, h('div', { class: 'u2k-row' }, box));
+    }
+  }
   const kids = [];
   if (t.inst.missing) { const x = t.inst.missing; kids.push(h('div', { class: 'u2c-warn' }, (x.name || 'Instrumen') + ': ' + (x.sample ? 'sample ' + x.sample.split('/').pop() : 'program') + ' tidak tersedia')); }
   if (t.kind === 'drum') {   // the drum kit: its pads and the chosen pad's sound

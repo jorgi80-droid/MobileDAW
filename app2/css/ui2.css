@@ -1814,3 +1814,8 @@ html.ui2 .m2-k > .u2ring { width: 24px !important; height: 24px !important; }
 .m2-kr { position: relative; touch-action: none; cursor: ns-resize; }
 html.ui2 .m2-strip.bus .m2-ks { grid-template-columns: 1fr 1fr; }
 .m2-k.ph { visibility: hidden; min-height: 48px; }
+.u2c.v4 > .u2c-h > .u2k-chips { display: flex; gap: 5px; margin-left: auto; }
+.u2c.v4 > .u2c-h > .u2k-chips .u2chip { height: 26px; padding: 0 10px; font-size: 11.5px; border-radius: 999px; }
+.u2c.v4 > .u2c-h > .u2k-chips + .u2c-more { margin-left: 2px; }
+.u2c.v4.inst > .u2c-h > .u2c-more { margin-left: auto; }
+.u2c.v4.inst > .u2c-h > .u2k-chips ~ .u2c-more { margin-left: 2px; }
