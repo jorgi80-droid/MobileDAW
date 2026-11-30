@@ -1854,3 +1854,58 @@ html.ui2 .m2-strip.bus .m2-ks { grid-template-columns: 1fr 1fr; }
 .lk-sfadd > small { font: 500 10px/1.2 var(--font); color: rgba(255, 255, 255, .5); }
 .lk-sfadd:active { transform: scale(.98); }
 .lk-sflist:has(> .lk-sfadd) { display: flex; }
+
+/* ===================================================================================================================================
+   DESIGN SYSTEM LAYER - Ableton Live x Material You, one language everywhere
+   shape   : the M3 scale - full (chips, switches, pills) / xl 28 (sheets) / l 24 (cards, strips) / m 16 (screens, columns) /
+             s 12 (wells, displays) / xs 8 (value fields, pads) - like Live, every surface of one kind has one corner
+   colour  : a card has ONE accent (--cc: the effect family's colour, the track's colour for an instrument) - its badge, switch,
+             knob arcs, selected buttons and tab dots; neutral surfaces stay neutral (Live: grey device, one accent)
+   motion  : M3 tokens from app.css - standard easing for state changes, emphasized-decelerate for things that enter;
+             short (100-150 ms) for presses, medium (250-300 ms) for layout; all scaled by --anim (Reduce motion = 0)
+   ================================================================================================================================ */
+html.ui2 { --m3-xs: 8px; --m3-s: 12px; --m3-m: 16px; --m3-l: 24px; --m3-xl: 28px;
+  --st-hover: 8%; --st-press: 12%; }
+
+/* -- shape -- */
+html.ui2 #app .dev-scroll > .card.u2c, html.ui2 #app .dev-scroll > .card.addcard, html.ui2 .m2-strip { border-radius: var(--m3-l) !important; }
+html.ui2 .u2c.v3 .u2s, html.ui2 .u2c .u2c-p .u2col, html.ui2 .u2c .u2c-p .u2st, html.ui2 .u2k-out, html.ui2 .u2c.v3h.drum .u2padctl { border-radius: var(--m3-m) !important; }
+html.ui2 .fw-body :is(.lv-disp, .lv-well, .flm-ds, .lk-dk, .sp, .flm-dt), html.ui2 .u2c .u2real, html.ui2 .u2c .u2real canvas, html.ui2 .lk-sfadd,
+html.ui2 .u2padscr.empty > .u2au-add, html.ui2 .fw-body :is(.lv-sec, .lk-sec, .flm-sec) { border-radius: var(--m3-s) !important; }
+html.ui2 .fw-body :is(.lv-fld, .fv-b, .flm-c .v, .lk-num, .num), html.ui2 .u2c .u2pad, html.ui2 .u2c-badge { border-radius: var(--m3-xs) !important; }
+html.ui2 :is(.u2chip, .u2c-chips .u2chip, .u2k-chips > .u2t, .fw-body .lv-btn, .fw-body .lv-tab, .u2hm-b) { border-radius: 999px !important; }
+
+/* -- colour: one accent per card -- */
+html.ui2 .u2c.v4 .fw-body, html.ui2 .u2c.v4 { --lv-arc: color-mix(in srgb, var(--cc) 88%, #fff); --lv-sel: var(--cc); }
+html.ui2 #app .u2c.v4 .fw-body :is(.lv-tab, .lv-btn).on, html.ui2 #app .u2c.v4 .fw-body .lv-tabs .on { background: color-mix(in srgb, var(--cc) 38%, #2a2b30) !important; color: #f2f2f4 !important; }   /* the kit's controls sit on its dark wells in every theme */
+html.ui2 #app .u2c.v4 .fw-body :is(.lv-tab, .lv-btn) .led, html.ui2 #app .u2c.v4 .fw-body .lv-tab::before { background: var(--cc) !important; }
+html.ui2 #app .u2c.v4 .fw-body :is(.lv-tab, .lv-btn).on .led { box-shadow: 0 0 0 2px color-mix(in srgb, var(--cc) 30%, transparent) !important; }
+html.ui2 .u2c.v4 > .u2c-h .u2c-badge { background: color-mix(in srgb, var(--cc) 24%, transparent) !important; color: var(--cc) !important; }
+/* Live's device title strip: a quiet hairline under the title bar, the card's accent on its left edge */
+html.ui2 .u2c.v4 > .u2c-h { position: relative; }
+html.ui2 .u2c.v4 > .u2c-h::after { content: ''; position: absolute; left: 4px; right: 4px; bottom: 2px; height: 1px; background: color-mix(in srgb, var(--text) 7%, transparent); pointer-events: none; }
+html.ui2 .u2c.v4.off > .u2c-h .u2c-badge { filter: saturate(0); opacity: .6; }
+
+/* -- motion: one curve, one tempo -- */
+html.ui2 :is(.u2chip, .u2t, .u2b, .u2c-more, .u2c-name, .u2sw-b, .u2pad, .u2padb, .addcard, .lk-sfadd, .u2au-add, .u2hm-b, .m2-b, .m2-head, .m2-fx, .m2-out,
+  .fw-body .lv-btn, .fw-body .lv-tab, .u2c-tabs button) {
+  transition: background-color var(--d3) var(--e-std), color var(--d3) var(--e-std), border-color var(--d3) var(--e-std),
+    box-shadow var(--d5) var(--e-std), transform var(--d3) var(--e-std), opacity var(--d4) var(--e-std), filter var(--d3) var(--e-std) !important; }
+html.ui2 :is(.u2chip, .u2t, .u2b, .u2c-more, .u2hm-b, .m2-b, .m2-fx, .m2-out, .fw-body .lv-btn, .fw-body .lv-tab, .u2c-tabs button, .u2padb):active { transform: scale(.94); }
+html.ui2 :is(.addcard, .lk-sfadd, .u2au-add, .u2pad):active { transform: scale(.98); }
+@media (hover: hover) and (pointer: fine) {
+  html.ui2 :is(.u2chip, .u2t, .u2c-more, .addcard, .lk-sfadd, .u2au-add, .fw-body .lv-btn, .fw-body .lv-tab, .u2padb, .u2pad):hover { filter: brightness(1.14); }
+}
+/* the power switch: the thumb grows and slides on the standard curve (the old overshoot read as a bounce) */
+html.ui2 .u2sw { transition: background-color var(--d4) var(--e-std), border-color var(--d4) var(--e-std) !important; }
+html.ui2 .u2sw::after { transition: left var(--d5) var(--e-std), width var(--d4) var(--e-std), height var(--d4) var(--e-std), margin var(--d4) var(--e-std), background-color var(--d4) var(--e-std) !important; }
+html.ui2 .u2sw-b:active .u2sw::after { width: 24px; }
+/* a card switched off fades its body, it does not jump */
+html.ui2 .u2c.v4 > :not(.u2c-h) { transition: opacity var(--d5) var(--e-std), filter var(--d5) var(--e-std); }
+/* knobs: the value arc and the needle glide with the value (the JS glide does the dial; the M3 rings ease their --a) */
+html.ui2 .u2ring, html.ui2 .tc-pan.tc-ring { transition: --a var(--d3) var(--e-std) !important; }
+html.ui2 .m2-fad, html.ui2 .tc-vol { transition: --u var(--d3) var(--e-std) !important; }
+html.reduce-motion.ui2 * { transition-duration: 0s !important; animation-duration: 0s !important; }
+@media (prefers-reduced-motion: reduce) { html.ui2 * { transition-duration: 0s !important; animation-duration: 0s !important; } }
+/* the needle is neutral (Live: a light pointer, the value arc carries the colour) - as the Mix / Gain dials beside it */
+html.ui2 #app .u2c.v4 .knob svg line { stroke: color-mix(in srgb, var(--text) 88%, transparent) !important; }

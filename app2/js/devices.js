@@ -527,13 +527,20 @@ const dur = (ms) => Math.round(ms * Math.max(0, prefs.animScale ?? 1));
 const quiet = () => prefs.reduceMotion || !(prefs.animScale > 0) || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 function flip(scroll, before) {
   if (!before.size || quiet()) return;
-  const ease = 'cubic-bezier(.2,.8,.2,1)';
+  // Material 3 motion: a card that arrives enters on the emphasized-decelerate curve, one that moves slides on the standard curve
   for (const el of scroll.children) {
     const k = el.dataset.k; if (!k) continue;
     const x0 = before.get(k), x1 = el.getBoundingClientRect().left;
-    if (x0 === undefined) el.animate([{ opacity: 0, transform: 'translateY(6px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: dur(220), easing: ease });
-    else if (Math.abs(x0 - x1) > 1) el.animate([{ transform: `translateX(${x0 - x1}px)` }, { transform: 'none' }], { duration: dur(240), easing: ease });
+    if (x0 === undefined) el.animate([{ opacity: 0, transform: 'translateY(8px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: dur(300), easing: M3_IN });
+    else if (Math.abs(x0 - x1) > 1) el.animate([{ transform: `translateX(${x0 - x1}px)` }, { transform: 'none' }], { duration: dur(300), easing: M3_STD });
   }
+}
+const M3_IN = 'cubic-bezier(.05,.7,.1,1)', M3_STD = 'cubic-bezier(.2,0,0,1)';
+// another track's chain: its cards come in one after another from the right (a 35 ms stagger), as one gesture
+function enterChain(scroll) {
+  let n = 0;
+  for (const el of scroll.children) { if (n > 6) break;
+    el.animate([{ opacity: 0, transform: 'translateX(18px)' }, { opacity: 1, transform: 'none' }], { duration: dur(320), delay: dur(35 * n++), easing: M3_IN, fill: 'backwards' }); }
 }
 // Live 12 panels (effects, Live instruments) are laid out at one size; in the device panel they are zoomed so they use its height:
 // never cut at the bottom (zoom down to 0.7), and up to 1.15x when the panel is taller than the device (FL Studio Mobile instrument cards
@@ -726,7 +733,7 @@ export function render() {
   requestAnimationFrame(fitKit); clearTimeout(fitLate); fitLate = setTimeout(fitKit, 350);   // again once fill displays and fonts have their final size (a card could stay taller than the rack)
   if (same) { scroll.scrollLeft = sl; flip(scroll, before); }
   else if (!quiet()) scroll.classList.add('enter');   // MobileDAW 2: a new strip's cards come in one after another (ui2.css)
-  else if (old && !quiet()) scroll.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: dur(170), easing: 'ease-out' });
+  else if (old && !quiet()) enterChain(scroll);
   const title = document.getElementById('dtitle');
   if (title) title.textContent = stripName(i);
 }

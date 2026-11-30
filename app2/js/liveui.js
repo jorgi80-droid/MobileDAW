@@ -105,8 +105,19 @@ if (typeof window !== 'undefined') window.addEventListener('themechange', () => 
 const tok = (k, d) => { let v = tokC.get(k); if (v === undefined) { try { v = (getComputedStyle(document.documentElement).getPropertyValue(k) || '').trim() || d; } catch (_) { v = d; } tokC.set(k, v); } return v; };
 // the display itself is always dark (an Ableton device screen, in every theme: the light themes drew a pale grey screen the light curves vanished on);
 // what is drawn on it takes the theme's accent (Material You)
+// a display inside a module card draws in that card's one accent (--cc: the effect family's colour, the instrument track's colour),
+// so its curve, its knobs' arcs and its switch are one colour (Material You: one tonal accent per surface); elsewhere the theme's accent
+let dispAcc = null;
+const HEX6 = /^#[0-9a-f]{6}$/i;
+function cardAcc(c) {
+  if (c._acc !== undefined) return c._acc;
+  if (!c.isConnected) return null;   // not placed yet: ask again at the next paint
+  const card = c.closest && c.closest('.u2c.v4'); let v = null;
+  if (card) { try { v = getComputedStyle(card).getPropertyValue('--cc').trim(); } catch (_) { v = null; } if (!HEX6.test(v || '')) v = null; }
+  return (c._acc = v);
+}
 export const DISPC = { bg: '#141519', grid: '#2a2b30', grid2: '#3b3c42', ink: '#9b9ca4',   // hex: some drawings add an alpha suffix
-  get or() { return tok('--accent', '#fdb443'); }, orD: '#7f67be', get bl() { return tok('--accent', '#62cffa'); }, sel: '#4a4458', selD: '#332d41' };
+  get or() { return dispAcc || tok('--accent', '#fdb443'); }, orD: '#7f67be', get bl() { return dispAcc || tok('--accent', '#62cffa'); }, sel: '#4a4458', selD: '#332d41' };
 export function lvDisp(w, hh, draw, o = {}) {
   const c = document.createElement('canvas'), d = Math.min(3, window.devicePixelRatio || 1);
   c.width = Math.round(w * d); c.height = Math.round(hh * d); c.className = 'lv-disp' + (o.cls ? ' ' + o.cls : '');
@@ -116,7 +127,8 @@ export function lvDisp(w, hh, draw, o = {}) {
     const g = c.getContext('2d');
     g.setTransform(d, 0, 0, d, 0, 0);
     g.fillStyle = DISPC.bg; g.fillRect(0, 0, w, hh);
-    draw(g, w, hh, c);
+    const prev = dispAcc; dispAcc = cardAcc(c);
+    try { draw(g, w, hh, c); } finally { dispAcc = prev; }
   };
   c.paint = paint; paint();
   c.resize = (nw, nh) => { w = nw; hh = nh; c.width = Math.round(w * d); c.height = Math.round(hh * d); c._w = w; c._h = hh; paint(); };   // fill displays (fxkit DF) follow their box
