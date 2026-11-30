@@ -294,12 +294,17 @@ function colsWidth(keys, mk, hh) {
 // a module's Ableton layout scaled (zoom: touch targets scale with it) to the height its card has: its natural height is measured once at
 // zoom 1, then the zoom follows the box (a panel still opening, a resized rack) - checked on resize and every half second, written only on change
 function fitZoom(box, el, every) {
-  let nat = 0;
+  let nat = 0, natW = 0;
   const fit = () => {
     if (!box.isConnected || !box.offsetParent) return;
-    if (!nat) { el.style.zoom = ''; nat = el.scrollHeight; }
+    if (!nat) { el.style.zoom = ''; nat = el.scrollHeight; natW = el.scrollWidth; }
     const H = box.clientHeight; if (!(H > 40) || !nat) return;
-    const z = nat > H + 1 ? Math.max(0.6, Math.floor(H / nat * 1000) / 1000) : 1, cur = +el.style.zoom || 1;
+    let z = nat > H + 1 ? Math.max(0.6, Math.floor(H / nat * 1000) / 1000) : 1;
+    // a layout wider than the rack (3x Osc, Pitcher, Multiband): the whole card fits the screen, its menu in view (down to 70 %)
+    const rack = box.closest('.dev-scroll'), card = box.closest('.card');
+    if (rack && card && natW) { const avail = rack.clientWidth - 28 - (card.offsetWidth - box.offsetWidth), zw = Math.floor(avail / natW * 1000) / 1000;
+      if (zw < z) z = Math.max(0.7, zw); }
+    const cur = +el.style.zoom || 1;
     if (Math.abs(z - cur) > 0.004) el.style.zoom = z === 1 ? '' : String(z);
   };
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => requestAnimationFrame(fit)).observe(box);

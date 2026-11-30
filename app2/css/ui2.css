@@ -1844,3 +1844,13 @@ html.ui2 .m2-strip.bus .m2-ks { grid-template-columns: 1fr 1fr; }
 /* title-bar chips follow the theme (they were made for the dark screen: white on a light theme vanished) */
 .u2c.v4 > .u2c-h > .u2k-chips .u2chip { background: color-mix(in srgb, var(--text) 10%, transparent) !important; color: var(--text) !important; }
 .u2c.v4 > .u2c-h > .u2k-chips .u2chip.fill { background: var(--text) !important; color: var(--raise, #17181b) !important; }
+/* a screen with a keyboard (Moisture, Harmor, a synth's mini editor): its graphic starts at the screen's top now the title is above it */
+.u2c.v3.v3h .u2s.haskb > .u2fx:not(.u2real), .u2c.v3.v3h .u2s.haskb > .u2real:not(.u2fx), .u2c.v3.v3h .u2s.haskb > .u2sf:not(.u2fx) { top: 6px !important; }
+.u2c.v3.v3h .u2s.haskb.kbhide.kbshow > .u2kb-tg { top: 8px; }
+/* SoundFont without a file: the empty preset list is one big add button (as the audio card's) */
+.lk-sfadd { flex: 1 1 auto; align-self: stretch; min-height: 90px; margin: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  border: 1px dashed rgba(255, 255, 255, .18); border-radius: 12px; background: transparent; color: #e8e8ec; font: 600 11.5px/1.2 var(--font); cursor: pointer; }
+.lk-sfadd > b { width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--cc, var(--accent)) 30%, transparent); color: #fff; font: 600 20px/1 var(--font); }
+.lk-sfadd > small { font: 500 10px/1.2 var(--font); color: rgba(255, 255, 255, .5); }
+.lk-sfadd:active { transform: scale(.98); }
+.lk-sflist:has(> .lk-sfadd) { display: flex; }
