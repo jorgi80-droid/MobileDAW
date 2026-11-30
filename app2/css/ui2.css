@@ -1917,3 +1917,13 @@ html.ui2 .m2-strip :is(.m2-pan.u2ring, .m2-kr.u2ring:not(.uni)) { background: co
   color-mix(in srgb, var(--text) 16%, transparent) 0 270deg, transparent 0) !important; }
 /* a new strip's cards enter on the M3 emphasized-decelerate curve */
 html.ui2 .dev-scroll.enter > .card { animation-timing-function: cubic-bezier(.05, .7, .1, 1) !important; }
+/* a tablet's tall rack: the module layouts' dials and text grow with the room (their displays already fill it); fitZoom still shrinks
+   a layout that would not fit */
+@media (min-height: 700px) and (min-width: 1000px) {
+  html.ui2 .u2k.fw-body .knob.lk-k svg, html.ui2 .u2k.fw-body .lk-flm .knob.lk-k svg { width: 52px !important; height: 52px !important; }
+  html.ui2 .u2k.fw-body .knob.lk-k.big svg, html.ui2 .u2k.fw-body .lk-flm .knob.lk-k.big svg { width: 66px !important; height: 66px !important; }
+  html.ui2 .u2k.fw-body .knob .k-n, html.ui2 .u2k.fw-body .knob .k-v, html.ui2 .u2k.fw-body .lk-lb, html.ui2 .u2k.fw-body .lv-lb { font-size: 12px !important; line-height: 14px !important; height: auto !important; }
+  html.ui2 .u2k.fw-body :is(.lv-btn, .lv-tab, .lv-fld, .lk-num) { font-size: 12px !important; }
+  html.ui2 .u2k-out > .u2d svg { width: clamp(28px, min(100cqw - 14px, 100cqh - 28px), 54px); height: clamp(28px, min(100cqw - 14px, 100cqh - 28px), 54px); }
+  html.ui2 .u2k-out { width: 70px; }
+}

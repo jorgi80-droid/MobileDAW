@@ -72,13 +72,13 @@ function strip(i) {
     h('div', { class: 'm2-info' }, h('span', { class: 'm2-out' }), h('span', { class: 'm2-fx' })),
     h('div', { class: 'm2-mid' }, scale, fad, met), h('div', { class: 'm2-read' }, db, pkv),
     h('div', { class: 'm2-ks' }, ...(sA ? [sA.el, sB.el] : [h('div', { class: 'm2-k ph' }), h('div', { class: 'm2-k ph' })]), panCell, wd.el),   // no sends on a return / the Master: the same room, so every fader lines up
-    h('div', { class: 'm2-row' }, ...(isT ? [on, solo, rec] : [h('span', { class: 'm2-out' }, i === MASTER ? 'Output' : 'Return')])));
+    h('div', { class: 'm2-row' }, ...(isT ? [on, solo, rec] : i === MASTER ? [h('span', { class: 'm2-out' }, 'Output')] : [on, h('span', { class: 'm2-out' }, 'Return')])));   // a return can be muted (Live's return Activator); the Master has none
   el.style.setProperty('--tc', colorOf(i));
   drag(fad, 'y', () => Math.sqrt(clamp(P.tr(i).vol / VMAX, 0, 1)), (u) => { P.setVol(i, u * u * VMAX); paint(s); }, () => { P.setVol(i, 1); paint(s); }, () => Math.max(60, fad.clientHeight - 20));
   drag(pan, 'x', () => (clamp(P.tr(i).pan || 0, -1, 1) + 1) / 2, (u) => { P.setPan(i, Math.round((u * 2 - 1) * 100) / 100); paint(s); }, () => { P.setPan(i, 0); paint(s); }, () => 120);
   for (const [k, q] of [[0, sA], [1, sB]]) if (q) drag(q.r, 'y', () => clamp(((P.tr(i).send || [0, 0])[k]) || 0, 0, 1), (u) => { P.setSend(i, k, Math.round(u * 100) / 100); paint(s); }, () => { P.setSend(i, k, 0); paint(s); }, () => 120);
   drag(wd.r, 'y', () => clamp((P.tr(i).width ?? 1) / 2, 0, 1), (u) => { P.setWidth(i, Math.round(u * 200) / 100); paint(s); }, () => { P.setWidth(i, 1); paint(s); }, () => 120);
-  on.onclick = () => { P.toggleMute(i); paint(s); };
+  on.onclick = () => { if (isT) P.toggleMute(i); else if (i >= RET0) P.toggleReturnMute(i - RET0); paint(s); };
   solo.onclick = () => { P.toggleSolo(i); paint(s); };
   rec.onclick = () => { P.toggleArm(i); paint(s); };
   name.onclick = () => { P.selectTrack(i); if (isT) routeMenu(i, name.getBoundingClientRect()); };
