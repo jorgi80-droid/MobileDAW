@@ -63,8 +63,8 @@ function strip(i) {
   // pan: the same ring knob as the track header (drag sideways, double tap = centre), its value beside it
   const pan = h('div', { class: 'm2-pan u2ring', 'aria-label': 'Pan' }, h('i')), pv = h('span', { class: 'm2-pv' });
   // Ableton's mixer section as rings: Send A / B (tracks), Pan, Width - each a small ring with its name and value under it
-  const ring = (label) => { const r = h('div', { class: 'm2-kr u2ring', 'aria-label': label }, h('i')), v = h('span', { class: 'm2-kv' }); return { r, v, el: h('div', { class: 'm2-k' }, r, h('span', { class: 'm2-kl' }, label), v) }; };
-  const sA = isT ? ring('Send A') : null, sB = isT ? ring('Send B') : null, wd = ring('Width');
+  const ring = (label, uni) => { const r = h('div', { class: 'm2-kr u2ring' + (uni ? ' uni' : ''), 'aria-label': label }, h('i')), v = h('span', { class: 'm2-kv' }); return { r, v, el: h('div', { class: 'm2-k' }, r, h('span', { class: 'm2-kl' }, label), v) }; };
+  const sA = isT ? ring('Send A', true) : null, sB = isT ? ring('Send B', true) : null, wd = ring('Width');   // sends: one-sided arcs from the left (Live); Width / Pan: from the centre
   const panCell = h('div', { class: 'm2-k' }, pan, h('span', { class: 'm2-kl' }, 'Pan'), pv);
   const on = h('button', { class: 'm2-b m2-m', 'aria-label': 'Mute' }, 'M'), solo = h('button', { class: 'm2-b m2-s', 'aria-label': 'Solo' }, 'S'), rec = h('button', { class: 'm2-b m2-r', 'aria-label': 'Rekam' }, h('i'));
   const el = h('div', { class: 'm2-strip' + (isT ? '' : ' bus') },

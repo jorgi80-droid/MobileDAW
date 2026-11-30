@@ -172,7 +172,7 @@ export function lvDrag(c, o) {
 
 // ---- drawing helpers shared by the displays ------------------------------------------------------
 // Live 12 handle, with a soft orange glow (light effect)
-export function lvRing(g, x, y, r = 3.2) { g.save(); g.shadowColor = 'rgba(255,173,50,.85)'; g.shadowBlur = 7; g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fillStyle = DISPC.bg; g.fill(); g.strokeStyle = DISPC.or; g.lineWidth = 1.5; g.stroke(); g.restore(); }
+export function lvRing(g, x, y, r = 3.2) { g.save(); { const c = DISPC.or; g.shadowColor = /^#[0-9a-f]{6}$/i.test(c) ? c + 'd9' : 'rgba(255,173,50,.85)'; }   /* the glow in the handle's own colour (the card's accent) */ g.shadowBlur = 7; g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fillStyle = DISPC.bg; g.fill(); g.strokeStyle = DISPC.or; g.lineWidth = 1.5; g.stroke(); g.restore(); }
 // curve with a glow in its own colour (light effect); the area under it fades out downwards
 export function lvPath(g, pts, color, fillTo = null, lw = 1.5) {
   if (!pts.length) return;

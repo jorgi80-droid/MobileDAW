@@ -1896,7 +1896,8 @@ const flmLivePart = (k, S) => {
   let dk = null;
   if (S.D) {
     const D = S.D, parts = [], hs = D.handles || [], gr = D.graph || FLM_GRAPH[k.def.flm], get = (j) => k.get(j);
-    const at = (hd, w, hh) => { const f = hd.pos ? hd.pos(get) : [hd.x != null ? k.get(hd.x) : 0.5, hd.y != null ? 1 - k.get(hd.y) : 0.5]; return [cl(f[0]) * w, cl(f[1]) * hh]; };
+    const at = (hd, w, hh) => { if (hd.px) return hd.px(get, w, hh);   /* px: a place in pixels (on a stacked display's position bar) */
+      const f = hd.pos ? hd.pos(get) : [hd.x != null ? k.get(hd.x) : 0.5, hd.y != null ? 1 - k.get(hd.y) : 0.5]; return [cl(f[0]) * w, cl(f[1]) * hh]; };
     const band = () => (S.band ? liveBand.get(k.d.id) || 0 : -1);
     if (D.piano) {   // a one-octave keyboard instead of a graph (Scale)
       const box = h('div', { class: 'fkeys' }), wi = [0, 2, 4, 5, 7, 9, 11];

@@ -536,12 +536,7 @@ function flip(scroll, before) {
   }
 }
 const M3_IN = 'cubic-bezier(.05,.7,.1,1)', M3_STD = 'cubic-bezier(.2,0,0,1)';
-// another track's chain: its cards come in one after another from the right (a 35 ms stagger), as one gesture
-function enterChain(scroll) {
-  let n = 0;
-  for (const el of scroll.children) { if (n > 6) break;
-    el.animate([{ opacity: 0, transform: 'translateX(18px)' }, { opacity: 1, transform: 'none' }], { duration: dur(320), delay: dur(35 * n++), easing: M3_IN, fill: 'backwards' }); }
-}
+let chainT = -1e9;   // when a new strip's cards last started entering (ui2.css .dev-scroll.enter)
 // Live 12 panels (effects, Live instruments) are laid out at one size; in the device panel they are zoomed so they use its height:
 // never cut at the bottom (zoom down to 0.7), and up to 1.15x when the panel is taller than the device (FL Studio Mobile instrument cards
 // adapt on their own). Pointer positions on displays are normalised by the drawn size (liveui lvDrag), so zoom is safe for dragging.
@@ -731,9 +726,9 @@ export function render() {
   put(add, 'add');
   root.replaceChildren(scroll);
   requestAnimationFrame(fitKit); clearTimeout(fitLate); fitLate = setTimeout(fitKit, 350);   // again once fill displays and fonts have their final size (a card could stay taller than the rack)
-  if (same) { scroll.scrollLeft = sl; flip(scroll, before); }
-  else if (!quiet()) scroll.classList.add('enter');   // MobileDAW 2: a new strip's cards come in one after another (ui2.css)
-  else if (old && !quiet()) enterChain(scroll);
+  // a second render right after a track switch (several listeners answer the same change): the chain is still entering - it keeps entering
+  if (same) { scroll.scrollLeft = sl; if (performance.now() - chainT < 50 && !quiet()) scroll.classList.add('enter'); else flip(scroll, before); }
+  else if (!quiet()) { scroll.classList.add('enter'); chainT = performance.now(); }   // MobileDAW 2: a new strip's cards come in one after another (ui2.css)
   const title = document.getElementById('dtitle');
   if (title) title.textContent = stripName(i);
 }

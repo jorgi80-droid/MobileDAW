@@ -1909,3 +1909,11 @@ html.reduce-motion.ui2 * { transition-duration: 0s !important; animation-duratio
 @media (prefers-reduced-motion: reduce) { html.ui2 * { transition-duration: 0s !important; animation-duration: 0s !important; } }
 /* the needle is neutral (Live: a light pointer, the value arc carries the colour) - as the Mix / Gain dials beside it */
 html.ui2 #app .u2c.v4 .knob svg line { stroke: color-mix(in srgb, var(--text) 88%, transparent) !important; }
+/* a one-sided ring (a send: 0 = nothing): the value arc runs from the lower left over a 270 deg track, as Live's send knobs */
+html.ui2 .u2ring.uni { background: conic-gradient(from -135deg, var(--tc, var(--accent)) 0 calc(var(--u, 0) * 270deg), color-mix(in srgb, var(--text) 16%, transparent) 0 270deg, transparent 0) !important; }
+/* the mixer's centred rings (Pan, Width) on the same 270 deg track as the sends - the arc grows from the top (the centre) either way */
+html.ui2 .m2-strip :is(.m2-pan.u2ring, .m2-kr.u2ring:not(.uni)) { background: conic-gradient(from -135deg,
+  color-mix(in srgb, var(--text) 16%, transparent) 0 calc(135deg + min(0deg, var(--a))), var(--tc) 0 calc(135deg + max(0deg, var(--a))),
+  color-mix(in srgb, var(--text) 16%, transparent) 0 270deg, transparent 0) !important; }
+/* a new strip's cards enter on the M3 emphasized-decelerate curve */
+html.ui2 .dev-scroll.enter > .card { animation-timing-function: cubic-bezier(.05, .7, .1, 1) !important; }

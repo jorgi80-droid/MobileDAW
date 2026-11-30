@@ -96,7 +96,7 @@ export const FLM_LIVE = {
 // ---- instruments (defs.js INSTRUMENTS[34] Transistor Bass, [35] Slicer, [36] 3x Osc): parts = Live sections side by side, each with its display
 // Transistor Bass: the oscillator's wave | the filter with its ring (drag = Cutoff / Reso) over the envelope knobs | Distortion | Volume fader
 FLM_LIVE.i34 = { parts: [
-  { D: { graph: FLM_IGRAPH.tbWave, w: 150, handles: [{ x: 11, y: 1 }], rows: [[{ n: 1, l: 'Wave' }, { n: 11, l: 'PW' }], ['LFO', { n: 12, l: 'Rate' }, { n: 13, l: 'To PW' }]] } },
+  { D: { graph: FLM_IGRAPH.tbWave, w: 150, handles: [{ x: 11, y: 1, px: (p, w, hh) => [w - 15, hh - 12 - p(1) * (hh - 30)] }] /* the handle rides the stack's position bar (lvStack: bar from top - 8 = 18 to hh - 12); drag up / down = Wave, left / right = PW */, rows: [[{ n: 1, l: 'Wave' }, { n: 11, l: 'PW' }], ['LFO', { n: 12, l: 'Rate' }, { n: 13, l: 'To PW' }]] } },
   { D: { graph: FLM_IGRAPH.tbFilter, handles: [{ x: 2, y: 3, pos: tbPos }], rows: [[{ n: 2 }, { n: 3 }]] }, B: [4, 5, 6] },
   { L: [[{ t: 7, l: 'Distort' }, 9, 8]], R: [[{ f: 10 }]] }],
   names: { 9: 'Drive', 8: 'HP', 10: 'Volume', 2: 'Cutoff', 3: 'Reso' } };
