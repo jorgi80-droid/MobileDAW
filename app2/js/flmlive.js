@@ -8,6 +8,7 @@
 //   item: 3 = knob | { n: 3 } number box | { s: 3 } menu | { ch: 3 } stacked choice | { t: 3 } switch | { sw: t, on, off } by a switch |
 //         { f: 3 } vertical fader filling the column | { h: 'Title' } | '-' pushes the rest down (Dry/Wet at the bottom); l = label override
 import { FLM_IGRAPH, tbPos, o3fPos, env3Pos } from './flmviz.js';
+import { lvStackBand } from './liveui.js';
 const F0 = 20, F1 = 20000;
 const lx = (f) => Math.log(f / F0) / Math.log(F1 / F0);
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -96,7 +97,7 @@ export const FLM_LIVE = {
 // ---- instruments (defs.js INSTRUMENTS[34] Transistor Bass, [35] Slicer, [36] 3x Osc): parts = Live sections side by side, each with its display
 // Transistor Bass: the oscillator's wave | the filter with its ring (drag = Cutoff / Reso) over the envelope knobs | Distortion | Volume fader
 FLM_LIVE.i34 = { parts: [
-  { D: { graph: FLM_IGRAPH.tbWave, w: 150, handles: [{ x: 11, y: 1, px: (p, w, hh) => [w - 15, hh - 12 - p(1) * (hh - 30)] }] /* the handle rides the stack's position bar (lvStack: bar from top - 8 = 18 to hh - 12); drag up / down = Wave, left / right = PW */, rows: [[{ n: 1, l: 'Wave' }, { n: 11, l: 'PW' }], ['LFO', { n: 12, l: 'Rate' }, { n: 13, l: 'To PW' }]] } },
+  { D: { graph: FLM_IGRAPH.tbWave, w: 150, handles: [{ x: 11, y: 1, px: (p, w, hh) => { const [y0, H2] = lvStackBand(hh), b0 = y0 + H2 - 12, t0 = y0 + 18; return [w - 15, b0 - p(1) * (b0 - t0)]; } }] /* the handle rides the stack's position bar (lvStack, top 26: the bar runs y0 + 18 .. y0 + H2 - 12); drag up / down = Wave, left / right = PW */, rows: [[{ n: 1, l: 'Wave' }, { n: 11, l: 'PW' }], ['LFO', { n: 12, l: 'Rate' }, { n: 13, l: 'To PW' }]] } },
   { D: { graph: FLM_IGRAPH.tbFilter, handles: [{ x: 2, y: 3, pos: tbPos }], rows: [[{ n: 2 }, { n: 3 }]] }, B: [4, 5, 6] },
   { L: [[{ t: 7, l: 'Distort' }, 9, 8]], R: [[{ f: 10 }]] }],
   names: { 9: 'Drive', 8: 'HP', 10: 'Volume', 2: 'Cutoff', 3: 'Reso' } };

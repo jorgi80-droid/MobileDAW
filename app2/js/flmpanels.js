@@ -341,7 +341,8 @@ function dwSample(k) {
     const t = P.state.tracks[i], zs = (t && t.inst && t.inst.zones) || [], kb = 18, wh = hh - kb - 2, mid = wh / 2 + 1;
     const zi = zs.findIndex((z) => z && z.sample), z = zs[zi], s = z && z.sample;
     hl(g, mid, 0, w, DISPC.grid2);
-    if (!s) { g.strokeStyle = WH; g.lineWidth = 2; g.beginPath(); g.moveTo(w / 2 - 9, mid - 16); g.lineTo(w / 2 + 9, mid - 16); g.moveTo(w / 2, mid - 25); g.lineTo(w / 2, mid - 7); g.stroke(); txt(g, 'Ketuk untuk menambahkan sample', w / 2, mid + 14, DISPC.ink, 10, 'center'); }
+    if (!s) { const q = Math.max(0.45, Math.min(1, (mid - 3) / 26)), c0 = mid - 16 * q, a = 9 * q;   // the + and its line scale down on a short display (a phone's rack) - never cut at the top
+      g.strokeStyle = WH; g.lineWidth = 2; g.beginPath(); g.moveTo(w / 2 - a, c0); g.lineTo(w / 2 + a, c0); g.moveTo(w / 2, c0 - a); g.lineTo(w / 2, c0 + a); g.stroke(); txt(g, 'Ketuk untuk menambahkan sample', w / 2, mid + 6 + 8 * q, DISPC.ink, 10, 'center'); }
     else {
       const pk = s.peaks || [], n = pk.length, rev = k.get(8) > 0.5, A = mid - 12;
       g.fillStyle = 'rgba(79,195,240,.82)';
