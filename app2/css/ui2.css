@@ -1819,3 +1819,28 @@ html.ui2 .m2-strip.bus .m2-ks { grid-template-columns: 1fr 1fr; }
 .u2c.v4 > .u2c-h > .u2k-chips + .u2c-more { margin-left: 2px; }
 .u2c.v4.inst > .u2c-h > .u2c-more { margin-left: auto; }
 .u2c.v4.inst > .u2c-h > .u2k-chips ~ .u2c-more { margin-left: 2px; }
+/* v4 title bar chips: every chip shows (the old 150 px cap of the v3 screen cut the Keys chip off) */
+.u2c.v4 > .u2c-h > .u2k-chips { max-width: none; overflow: visible; margin-top: 0; flex: none; }
+/* the v3 cards (audio, drum, Moisture / Harmor, a plain effect) under the v4 title bar: the screen no longer holds the title */
+.u2c.v3h > .u2k-row.v3b { gap: 6px; }
+.u2c.v3h .u2s { align-self: stretch !important; height: auto !important; min-height: 0 !important; }
+.u2c.v3h .u2s > :is(.u2real, .u2fx, .u2sf) { top: 6px !important; }
+.u2c.v3h > .u2k-row > .u2c-p { flex: 1 1 auto; min-width: 0; }
+/* the audio card: a wide waveform screen, Reverse / Edit klip as title-bar chips, Transpose / Gain / Pan in one tidy panel */
+.u2c.v3h.au .u2s { width: 300px !important; }
+.u2c.v3h > .u2c-h > .u2k-chips > .u2t { flex: none; width: auto !important; height: 26px !important; min-height: 0 !important; padding: 0 11px !important; border-radius: 999px !important;
+  display: inline-flex !important; align-items: center; gap: 6px; font: 600 11.5px/1 var(--font) !important; background: rgba(255, 255, 255, .08) !important; color: var(--text) !important; border: 0 !important; }
+.u2c.v3h > .u2c-h > .u2k-chips > .u2t.on { background: color-mix(in srgb, var(--cc) 34%, transparent) !important; }
+/* Harmor's vocal step: a small pill in the screen's corner (the WAV chip in the title bar does the same), the envelope stays in view */
+.u2c.v3h .u2hm { left: 6px; right: auto; top: 6px; bottom: auto; max-width: calc(100% - 12px); padding: 0; background: none !important; box-shadow: none !important; backdrop-filter: none !important; }
+.u2c.v3h .u2hm > span { display: none; }
+.u2c.v3h .u2hm-b.big { height: 22px; padding: 0 10px; font-size: 10px; }
+.u2c.v3h.au > .u2k-row > .u2c-p { flex: 0 0 236px !important; width: 236px !important; }
+/* the drum card's pad controls fill their well: big knobs under the pad's name, as the effect cards' Ableton layouts */
+.u2c.v3h.drum .u2padctl { grid-template-columns: repeat(5, minmax(60px, 1fr)) !important; grid-template-rows: 32px minmax(0, 1fr) !important; grid-auto-rows: minmax(0, 1fr) !important;
+  align-content: stretch !important; align-self: stretch !important; padding: 6px 8px 8px !important; border-radius: 16px; background: color-mix(in srgb, var(--cc) 5%, rgba(255, 255, 255, .03)) !important; }
+.u2c.v3h.drum .u2padctl > .u2d { container-type: size; min-height: 0 !important; height: auto !important; align-self: stretch !important; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; background: none !important; }
+.u2c.v3h.drum .u2padctl > .u2d svg { width: clamp(28px, min(100cqw - 12px, 100cqh - 34px), 54px) !important; height: clamp(28px, min(100cqw - 12px, 100cqh - 34px), 54px) !important; }
+/* title-bar chips follow the theme (they were made for the dark screen: white on a light theme vanished) */
+.u2c.v4 > .u2c-h > .u2k-chips .u2chip { background: color-mix(in srgb, var(--text) 10%, transparent) !important; color: var(--text) !important; }
+.u2c.v4 > .u2c-h > .u2k-chips .u2chip.fill { background: var(--text) !important; color: var(--raise, #17181b) !important; }

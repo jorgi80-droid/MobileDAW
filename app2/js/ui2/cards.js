@@ -437,14 +437,15 @@ function header(icon, nameEl, sub, ...right) {
 // v3 card: a module like a piece of hardware - a screen on the left (the graphic, with the module's name, switch and menu on it, and the
 // instrument's actions under it), the tabs and the controls on the right
 function cardV3(cls, cc, head, hero, foot, panelKids, kb) {
-  // an instrument's buttons (Preset, SoundFont, Sample...) sit under its name in the title bar, its keyboard at the screen's foot
-  if (kb && foot && foot.length) { const tt = head.querySelector('.u2c-tt'), sm = tt && tt.querySelector('small'); if (sm) sm.replaceWith(h('div', { class: 'u2c-chips' }, ...foot)); foot = null; }
-  const screen = h('div', { class: 'u2s' + (kb ? ' haskb' : '') }, hero || h('div', { class: 'u2fx blank' }), head, kb || null, foot && foot.length ? h('div', { class: 'u2s-foot' }, ...foot) : null);
-  const card = h('div', { class: 'card u2c v3 ' + cls }, screen, h('div', { class: 'u2c-p' }, ...panelKids.filter(Boolean)));
+  // the v4 title bar (as the effect cards): the badge and name on the left, the card's buttons (Preset, Sample, Editor...), the switch and
+  // the menu in the top-right corner, across the whole card; under it the screen (the graphic, the keyboard at its foot) beside the controls
+  if (foot && foot.length) { const tt = head.querySelector('.u2c-tt'); if (tt) tt.after(h('div', { class: 'u2c-chips u2k-chips' }, ...foot)); }
+  const screen = h('div', { class: 'u2s' + (kb ? ' haskb' : '') }, hero || h('div', { class: 'u2fx blank' }), kb || null);
+  const card = h('div', { class: 'card u2c v3 v4 v3h ' + cls }, head, h('div', { class: 'u2k-row v3b' }, screen, h('div', { class: 'u2c-p' }, ...panelKids.filter(Boolean))));
   // the display comes first: on a short rack (a phone held sideways) the keyboard steps aside so the graphic keeps its room
   // (a small button swaps the graphic and the keyboard there, so the keyboard is always one tap away)
   if (kb) screen.append(h('button', { class: 'u2kb-tg', 'aria-label': 'Keyboard / tampilan', title: 'Keyboard', onclick: (e) => { e.stopPropagation(); screen.classList.toggle('kbshow'); } }));
-  if (kb && typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { const s = screen.clientHeight; if (s > 0) screen.classList.toggle('kbhide', s < 200); }).observe(screen);
+  if (kb && typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { const s = screen.clientHeight; if (s > 0) screen.classList.toggle('kbhide', s < 150); }).observe(screen);
   card.style.setProperty('--cc', cc); return card;
 }
 
@@ -730,6 +731,7 @@ export function audioCard(i, api) {
   const ed = h('button', { class: 'u2t', onclick: (e) => { e.stopPropagation(); openEd(); } }, h('span', {}, 'Edit klip…'));
   const live = [gain, pan, xp, rev];
   api.every(250, () => { for (const c of live) if (c.sync) c.sync(); });
-  const panel = h('div', { class: 'u2c-b' }, h('div', { class: 'u2c-g' }, h('div', { class: 'u2cols u2au' }, h('div', { class: 'u2col tg' }, rev, ed), xp, h('div', { class: 'u2col kn', style: '--kr:1' }, gain, pan))));
-  return cardV3('inst au', t.color ? tone(t.color) : 'var(--accent)', head, scr, [], [panel]);
+  // Reverse and Edit klip are the card's buttons in its title bar; the panel holds the clip's three values side by side
+  const panel = h('div', { class: 'u2c-b' }, h('div', { class: 'u2c-g' }, h('div', { class: 'u2cols u2au' }, xp, h('div', { class: 'u2col kn', style: '--kr:1' }, gain, pan))));
+  return cardV3('inst au', t.color ? tone(t.color) : 'var(--accent)', head, scr, [rev, ed], [panel]);
 }
