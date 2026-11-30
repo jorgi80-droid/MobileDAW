@@ -116,6 +116,8 @@ function cardAcc(c) {
   if (card) { try { v = getComputedStyle(card).getPropertyValue('--cc').trim(); } catch (_) { v = null; } if (!HEX6.test(v || '')) v = null; }
   return (c._acc = v);
 }
+// a display with its own paint (FLM panels) draws in its card's accent the same way
+export function withCardAcc(c, fn) { const prev = dispAcc; dispAcc = cardAcc(c); try { return fn(); } finally { dispAcc = prev; } }
 export const DISPC = { bg: '#141519', grid: '#2a2b30', grid2: '#3b3c42', ink: '#9b9ca4',   // hex: some drawings add an alpha suffix
   get or() { return dispAcc || tok('--accent', '#fdb443'); }, orD: '#7f67be', get bl() { return dispAcc || tok('--accent', '#62cffa'); }, sel: '#4a4458', selD: '#332d41' };
 export function lvDisp(w, hh, draw, o = {}) {

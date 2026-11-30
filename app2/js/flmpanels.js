@@ -7,7 +7,7 @@
 // phaser response, GMS FX X / Y pads (drag the point).
 import { h, menu } from './ui.js';
 import { M2, M2_TABLES, M2_WARPS, M2_FILTERS, M2_DIST, M2_SUB, M2_LFO_SHAPES, M2_SOURCES, M2_DESTS, m2Bank, m2Text } from './moistdefs.js';
-import { lvTabs, lvBtn, lvPath, lvRing, lvEnvPts, DISPC } from './liveui.js';
+import { lvTabs, lvBtn, lvPath, lvRing, lvEnvPts, DISPC, withCardAcc } from './liveui.js';
 import { Biquad } from './engine/dsp.js';
 import { cutHz, syncBeats, GMS_SCALE, FLM_SYNC } from './engine/flmsyn.js';
 import { SS_ARP_BEATS, SS_DELAY_BEATS } from './engine/hdsaw.js';
@@ -119,7 +119,7 @@ function disp(k, draw, drag, o = {}) {
   if (o.min) box.style.minWidth = o.min + 'px';
   if (o.w) box.style.flexGrow = String(o.w);
   let w = 0, hh = 0, sc = 1;
-  c.paint = () => { if (!w || !c.isConnected) return; const g = c.getContext('2d'); g.setTransform(sc, 0, 0, sc, 0, 0); g.fillStyle = DISPC.bg; g.fillRect(0, 0, w, hh); g.save(); k.inDraw(() => draw(g, w, hh)); g.restore(); };
+  c.paint = () => { if (!w || !c.isConnected) return; const g = c.getContext('2d'); g.setTransform(sc, 0, 0, sc, 0, 0); g.fillStyle = DISPC.bg; g.fillRect(0, 0, w, hh); g.save(); withCardAcc(c, () => k.inDraw(() => draw(g, w, hh))); g.restore(); };
   const size = () => {
     const W = Math.floor(box.clientWidth), H = Math.floor(box.clientHeight); if (W < 8 || H < 8) return;
     const r = box.getBoundingClientRect(), z = box.offsetWidth > 0 && r.width > 0 ? r.width / box.offsetWidth : 1, s = Math.min(4, (window.devicePixelRatio || 1) * z);
@@ -211,28 +211,48 @@ function lfo(k, o) {
   });
 }
 
+// ---- the Wavetable look (Live's Wavetable, fxkit VI[11]): the oscillator as a stack of frames in perspective - the wave at 9 steps of
+// the control that shapes it most, thin and grey -, the current frame bright in the card's accent at its place in the stack, the position
+// bar on the right; drag up / down on the display = that control. wave(u) -> samples (u 0..1 along the stack), pos() 0..1
+const WT_NF = 9;
+function wtStack(g, w, hh, wave, pos, on = true) {
+  const frames = [], N = 160; for (let f = 0; f < WT_NF; f++) frames.push(wave(f / (WT_NF - 1), N));
+  const u = clamp(pos, 0, 1), cur = wave(u, N);
+  // each frame at its own full height (as a wavetable's frames are normalised): the stack shows how the SHAPE moves; a silent frame stays flat
+  const peak = (a) => { let m = 0; for (const v of a) m = Math.max(m, Math.abs(v)); return m > 0.02 ? m : 1; };
+  const L = 10, sk = 1.8, wv = w - 40 - (WT_NF - 1) * sk, base = hh - 16, top = 30, step = (base - top) / (WT_NF - 1), amp = Math.min(22, hh * 0.18);
+  const line = (arr, f) => { const pk = peak(arr); g.beginPath(); for (let x = 0; x < arr.length; x++) { const X = L + f * sk + (x / (arr.length - 1)) * wv, Y = base - f * step - arr[x] / pk * amp; x ? g.lineTo(X, Y) : g.moveTo(X, Y); } };
+  g.lineWidth = 1; g.lineJoin = 'round';
+  for (let f = WT_NF - 1; f >= 0; f--) { line(frames[f], f); g.strokeStyle = on ? 'rgba(200,200,206,' + (0.22 + 0.22 * (1 - f / (WT_NF - 1))).toFixed(2) + ')' : 'rgba(120,120,126,.3)'; g.stroke(); }
+  const tp = u * (WT_NF - 1);
+  line(cur, tp); g.strokeStyle = on ? DISPC.or : DISPC.orD; g.lineWidth = 2; g.stroke();
+  const sx = w - 16, t0 = 22, b0 = hh - 12, py = b0 - u * (b0 - t0);
+  g.fillStyle = DISPC.grid2; g.fillRect(sx, t0, 2, b0 - t0); g.fillStyle = on ? DISPC.or : DISPC.orD; g.fillRect(sx, py, 2, b0 - py); g.fillRect(sx - 4, Math.round(py) - 2, 10, 4);
+}
+// drag on a stacked display: up / down moves its control (lo..hi over 90 px)
+const wtDrag = (k, j, lo, hi) => ({ onDown: () => { const q = j(); return { j: q, p: k.get(q) }; }, onMove: (x, y, dx, dy, s) => k.set(s.j, clamp(s.p - dy / 90 * (hi(s.j) - lo(s.j)), lo(s.j), hi(s.j))) });
+
 // ---- GMS oscillators (js/engine/hdgms.js): A (white, faint), B (cyan, faint) and the sum (bright) with the balance (A g (1 - |b|), B g b)
 // and the osc mod as the engine computes it: Ring (A x (1 + 3 m B)), FM (A read at its phase + (B + 1) m cycles), Sync (A runs 2^m faster
 // and restarts with B), Filter (B moves the cutoff: not a waveform change)
 function gmsOsc(k) {
+  // Wavetable look: the stack runs the osc mod amount 0..100 % (Filter mod changes no wave: the stack runs the A / B balance instead)
+  const kindOf = () => Math.round(k.get(15)), filtMod = () => kindOf() === 3;
   return disp(k, (g, w, hh) => {
-    const o = 63 * 1024, A = gmShape(k.get(7)), B = gmShape(k.get(8)), N = 1024, rd = (t, p) => t[o + Math.floor((p - Math.floor(p)) * N) % N];   // the 64-harmonic tables
-    const ratio = Math.pow(2, (Math.round(k.get(9)) + k.get(10) / 100) / 12), ph0 = k.get(11), bal = clamp(k.get(12) / 100, -1, 1), kind = Math.round(k.get(15)), m = clamp(k.get(14) / 100, 0, 1), act = m > 0.001;
-    const mid = hh / 2, pa = [], pb = [], po = [], va = [], vb = [], vo = [];
-    vl(g, w / 2, 0, hh); hl(g, mid, 0, w, DISPC.grid2);
-    for (let x = 0; x <= w; x++) {
-      const p = x / w * 2, q = ph0 + p * ratio, b = rd(B, q), a0 = rd(A, p);
-      let a = a0;
-      if (act && kind === 1) a = rd(A, p + (b + 1) * m); else if (act && kind === 0) a = a0 * (1 + 3 * m * b);
-      else if (kind === 2) { const bp = p * ratio; a = rd(A, (bp - Math.floor(bp)) / ratio * Math.pow(2, m)); }
-      va.push(a0); vb.push(b); vo.push((1 - Math.abs(bal)) * a + bal * b);
-    }
-    const pk = Math.max(0.05, ...va.map(Math.abs), ...vb.map(Math.abs), ...vo.map(Math.abs)), amp = (mid - 18) / pk;
-    for (let x = 0; x <= w; x++) { pa.push([x, mid - va[x] * amp]); pb.push([x, mid - vb[x] * amp]); po.push([x, mid - vo[x] * amp]); }
-    lvPath(g, pa, 'rgba(242,242,242,.25)', null, 1.2); lvPath(g, pb, 'rgba(79,195,240,.4)', null, 1.2); lvPath(g, po, WH, null, 1.8);
+    const o = 63 * 1024, A = gmShape(k.get(7)), B = gmShape(k.get(8)), M = 1024, rd = (t, p) => t[o + Math.floor((p - Math.floor(p)) * M) % M];   // the 64-harmonic tables
+    const ratio = Math.pow(2, (Math.round(k.get(9)) + k.get(10) / 100) / 12), ph0 = k.get(11), kind = kindOf(), m0 = clamp(k.get(14) / 100, 0, 1), bal0 = clamp(k.get(12) / 100, -1, 1);
+    const wave = (u, N) => { const m = filtMod() ? m0 : u, bal = filtMod() ? u * 2 - 1 : bal0, act = m > 0.001, out = new Float32Array(N);
+      for (let x = 0; x < N; x++) {
+        const p = x / (N - 1), b = rd(B, ph0 + p * ratio), a0 = rd(A, p); let a = a0;
+        if (act && kind === 1) a = rd(A, p + (b + 1) * m); else if (act && kind === 0) a = a0 * (1 + 3 * m * b);
+        else if (kind === 2) { const bp = p * ratio; a = rd(A, (bp - Math.floor(bp)) / ratio * Math.pow(2, m)); }
+        out[x] = (1 - Math.abs(bal)) * a + bal * b;
+      }
+      return out; };
+    wtStack(g, w, hh, wave, filtMod() ? (bal0 + 1) / 2 : m0);
     const ta = 'A ' + item(k, 7); txt(g, ta, 6, 13, WH); g.font = '600 9px system-ui,sans-serif'; txt(g, 'B ' + item(k, 8), 18 + g.measureText(ta).width, 13, CY);
-    txt(g, item(k, 15) + ' ' + Math.round(m * 100), w - 6, 13, OR, 9, 'right');
-  });
+    txt(g, filtMod() ? 'Balance ' + Math.round(bal0 * 100) : item(k, 15) + ' ' + Math.round(m0 * 100), w - 6, 13, DISPC.or, 9, 'right');
+  }, wtDrag(k, () => (filtMod() ? 12 : 14), (j) => (j === 12 ? -100 : 0), () => 100));
 }
 // ---- MiniSynth: the oscillator kind's wave with the Modifier applied, the same formulas as the engine (Saw: square width 0 at 0 / 100,
 // second wave -24..+24 st, Pulse: two squares cancelling at 0 / 100, SuperSaw detune, spread voices), drawn at full height
@@ -248,45 +268,52 @@ function msWave() {                                                             
 }
 const MS_SPREAD = [-0.05, -0.0375, -0.025, -0.0125, 0, 0.0125, 0.025, 0.0375];
 function miniWave(k) {
+  // Wavetable look: the stack runs the Modifier 0..100 % for the chosen OSC Kind (as the engine sums it, one cycle)
   return disp(k, (g, w, hh) => {
-    const kind = Math.round(k.get(0)), m = clamp(k.get(1) / 100, 0, 1), T = msWave(), S = (p) => { const x = (p - Math.floor(p)) * 512, i = Math.floor(x), f = x - i; return T[i] + (T[(i + 1) % 512] - T[i]) * f; };
-    const st = Math.trunc(Math.fround(Math.fround(m) * 2 - 1) * 12), r = Math.pow(2, st / 12 + 0.00625), d = 1 - m, mid = hh / 2, vs = [];
-    vl(g, w / 2, 0, hh); hl(g, mid, 0, w, DISPC.grid2);
-    for (let x = 0; x <= w; x++) {
-      const p = x / w * 2; let v;
-      switch (kind) {
-        case 0: v = 2 * S(p) - S(p + d); break; case 1: v = S(p) + S(p * r); break; case 2: v = S(p) - S(p + d); break;
-        case 3: v = S(p) - S(p + 0.5) + S(p * r); break; case 4: v = S(p) - S(p + 0.5625) + S(p * r) - S(p * r + 0.5625); break;
-        case 5: v = 0; for (let u = 0; u < 8; u++) v += 0.5 * S(p * (1 + m * MS_SPREAD[u]) + u * 0.137); break;
-        case 6: v = S(p); for (let u = 1; u <= 5; u++) v += S(p + u * m / 2); v *= 0.5; break;
-        case 7: v = S(p) + S(p + d); break;
-        case 8: v = S(p * (0.5 - 0.005 * m)) + S(p) + S(p * (2 + 0.02 * m)); break;
-        default: v = S(p * (1.5 - 0.015 * m)) + S(p) + S(p * (2 + 0.02 * m));
+    const kind = Math.round(k.get(0)), m0 = clamp(k.get(1) / 100, 0, 1), T = msWave(), S = (p) => { const x = (p - Math.floor(p)) * 512, i = Math.floor(x), f = x - i; return T[i] + (T[(i + 1) % 512] - T[i]) * f; };
+    const wave = (m, N) => {
+      const st = Math.trunc(Math.fround(Math.fround(m) * 2 - 1) * 12), r = Math.pow(2, st / 12 + 0.00625), d = 1 - m, out = new Float32Array(N);
+      for (let x = 0; x < N; x++) {
+        const p = x / (N - 1); let v;
+        switch (kind) {
+          case 0: v = 2 * S(p) - S(p + d); break; case 1: v = S(p) + S(p * r); break; case 2: v = S(p) - S(p + d); break;
+          case 3: v = S(p) - S(p + 0.5) + S(p * r); break; case 4: v = S(p) - S(p + 0.5625) + S(p * r) - S(p * r + 0.5625); break;
+          case 5: v = 0; for (let u = 0; u < 8; u++) v += 0.5 * S(p * (1 + m * MS_SPREAD[u]) + u * 0.137); break;
+          case 6: v = S(p); for (let u = 1; u <= 5; u++) v += S(p + u * m / 2); v *= 0.5; break;
+          case 7: v = S(p) + S(p + d); break;
+          case 8: v = S(p * (0.5 - 0.005 * m)) + S(p) + S(p * (2 + 0.02 * m)); break;
+          default: v = S(p * (1.5 - 0.015 * m)) + S(p) + S(p * (2 + 0.02 * m));
+        }
+        out[x] = v;
       }
-      vs.push(v);
-    }
-    const pk = Math.max(0.05, ...vs.map(Math.abs)), A = mid - 18;
-    lvPath(g, vs.map((v, x) => [x, mid - v / pk * A]), WH, null, 1.8);
-    const info = kind === 0 || kind === 2 || kind === 7 ? (kind === 2 && (m <= 0 || m >= 1) ? 'Cancelled (silent)' : 'Offset ' + Math.round(d * 100) + ' %')
-      : kind === 1 || kind === 3 || kind === 4 ? (st > 0 ? '+' : '') + st + ' st' : kind === 5 ? 'Detune ' + Math.round(m * 100) : 'Modifier ' + Math.round(m * 100);
-    txt(g, item(k, 0), 6, 13, WH); txt(g, info, w - 6, 13, OR, 9, 'right');
-  });
+      return out; };
+    wtStack(g, w, hh, wave, m0);
+    const st = Math.trunc(Math.fround(Math.fround(m0) * 2 - 1) * 12), d = 1 - m0;
+    const info = kind === 0 || kind === 2 || kind === 7 ? (kind === 2 && (m0 <= 0 || m0 >= 1) ? 'Cancelled (silent)' : 'Offset ' + Math.round(d * 100) + ' %')
+      : kind === 1 || kind === 3 || kind === 4 ? (st > 0 ? '+' : '') + st + ' st' : kind === 5 ? 'Detune ' + Math.round(m0 * 100) : 'Modifier ' + Math.round(m0 * 100);
+    txt(g, item(k, 0), 6, 13, WH); txt(g, info, w - 6, 13, DISPC.or, 9, 'right');
+  }, wtDrag(k, () => 1, () => 0, () => 100));
 }
 // ---- SuperSaw oscillator: one voice (saw / pulse, Supersync with the sync amount and its own pulse width) and the sub oscillator
 function ssWave(k) {
+  // Wavetable look: the stack runs what shapes the voice - Supersync: the sync amount; Pulse: the pulse width; Saw: the sub oscillator
+  const mode = () => (Math.round(k.get(1)) === 1 ? 'sync' : k.get(0) > 0.5 ? 'pulse' : 'saw');
   return disp(k, (g, w, hh) => {
-    const pm = k.get(0) > 0.5, sync = Math.round(k.get(1)) === 1, pw = sync ? clamp(k.get(11) / 100, 0, 1) * 0.5 : clamp(k.get(3) / 100, 0, 1) * 0.5, r2 = 1 + 5 * clamp(k.get(10) / 100, 0, 1), sb = clamp(k.get(4) / 100, 0, 1), sub = sb * sb < 0.001 ? 0 : sb * sb;   // hdsaw.js: Supersync = R = 1 + 5 S slave pulses of width W / 2; sub level = knob squared
-    const mid = hh / 2, amp = mid - 18, pts = [], sp = [];
-    vl(g, w / 2, 0, hh); hl(g, mid, 0, w, DISPC.grid2);
-    for (let x = 0; x <= w; x++) {
-      const p = x / w * 2, q = p - Math.floor(p); let v;
-      if (sync) { const s = (q * r2) % 1; v = s < pw ? 1 : -1; } else v = pm ? (pw <= 1e-4 ? 0 : q < pw ? 2 * pw - 2 : 2 * pw) : 2 * q - 1;
-      pts.push([x, mid - v * amp]); const s2 = p / 2; sp.push([x, mid - (2 * (s2 - Math.floor(s2)) - 1) * amp * sub]);
-    }
-    if (sub > 0) lvPath(g, sp, 'rgba(255,173,50,.6)', null, 1.3);
-    lvPath(g, pts, WH, null, 1.8);
-    txt(g, (sync ? 'Supersync · ' + r2.toFixed(2) + 'x' : 'Supersaw') + (pm && !sync ? ' · Pulse ' + Math.round(pw * 100) + ' %' : ''), 6, 13, WH); if (sub > 0) txt(g, 'Sub ' + Math.round(sub * 100), w - 6, 13, OR, 9, 'right');
-  });
+    const md = mode(), syncPw = clamp(k.get(11) / 100, 0, 1) * 0.5;
+    const wave = (u, N) => { const out = new Float32Array(N);
+      for (let x = 0; x < N; x++) {
+        const p = x / (N - 1) * 2, q = p - Math.floor(p); let v;
+        if (md === 'sync') { const r2 = 1 + 5 * u, s2 = (q * r2) % 1; v = s2 < syncPw ? 1 : -1; }
+        else if (md === 'pulse') { const pw = u * 0.5; v = pw <= 1e-4 ? 0 : q < pw ? 2 * pw - 2 : 2 * pw; }
+        else { const sub = u * u, h2 = p / 2; v = 2 * q - 1 + sub * (2 * (h2 - Math.floor(h2)) - 1); }   // hdsaw.js: Sub = level^2, an octave below
+        out[x] = v;
+      }
+      return out; };
+    const j = md === 'sync' ? 10 : md === 'pulse' ? 3 : 4, u0 = clamp(k.get(j) / 100, 0, 1);
+    wtStack(g, w, hh, wave, u0);
+    txt(g, md === 'sync' ? 'Supersync \u00b7 ' + (1 + 5 * u0).toFixed(2) + 'x' : md === 'pulse' ? 'Pulse' : 'Supersaw', 6, 13, WH);
+    txt(g, md === 'sync' ? 'Sync ' + Math.round(u0 * 100) : md === 'pulse' ? 'PW ' + Math.round(u0 * 100) + ' %' : 'Sub ' + Math.round(u0 * u0 * 100), w - 6, 13, DISPC.or, 9, 'right');
+  }, wtDrag(k, () => (mode() === 'sync' ? 10 : mode() === 'pulse' ? 3 : 4), () => 0, () => 100));
 }
 // ---- voices in the stereo field: x = pan, y = pitch offset; SuperSaw unison (detune in cents, spread curve, unison pan) and GMS
 // voices (scale intervals + chorus detune / stereo, keyboard below with the notes a C4 plays)
