@@ -7,7 +7,7 @@
 // phaser response, GMS FX X / Y pads (drag the point).
 import { h, menu } from './ui.js';
 import { M2, M2_TABLES, M2_WARPS, M2_FILTERS, M2_DIST, M2_SUB, M2_LFO_SHAPES, M2_SOURCES, M2_DESTS, m2Bank, m2Text } from './moistdefs.js';
-import { lvTabs, lvBtn, lvPath, lvRing, lvEnvPts, DISPC, withCardAcc } from './liveui.js';
+import { lvTabs, lvBtn, lvPath, lvRing, lvEnvPts, DISPC, withCardAcc, lvStack } from './liveui.js';
 import { Biquad } from './engine/dsp.js';
 import { cutHz, syncBeats, GMS_SCALE, FLM_SYNC } from './engine/flmsyn.js';
 import { SS_ARP_BEATS, SS_DELAY_BEATS } from './engine/hdsaw.js';
@@ -214,21 +214,7 @@ function lfo(k, o) {
 // ---- the Wavetable look (Live's Wavetable, fxkit VI[11]): the oscillator as a stack of frames in perspective - the wave at 9 steps of
 // the control that shapes it most, thin and grey -, the current frame bright in the card's accent at its place in the stack, the position
 // bar on the right; drag up / down on the display = that control. wave(u) -> samples (u 0..1 along the stack), pos() 0..1
-const WT_NF = 9;
-function wtStack(g, w, hh, wave, pos, on = true) {
-  const frames = [], N = 160; for (let f = 0; f < WT_NF; f++) frames.push(wave(f / (WT_NF - 1), N));
-  const u = clamp(pos, 0, 1), cur = wave(u, N);
-  // each frame at its own full height (as a wavetable's frames are normalised): the stack shows how the SHAPE moves; a silent frame stays flat
-  const peak = (a) => { let m = 0; for (const v of a) m = Math.max(m, Math.abs(v)); return m > 0.02 ? m : 1; };
-  const L = 10, sk = 1.8, wv = w - 40 - (WT_NF - 1) * sk, base = hh - 16, top = 30, step = (base - top) / (WT_NF - 1), amp = Math.min(22, hh * 0.18);
-  const line = (arr, f) => { const pk = peak(arr); g.beginPath(); for (let x = 0; x < arr.length; x++) { const X = L + f * sk + (x / (arr.length - 1)) * wv, Y = base - f * step - arr[x] / pk * amp; x ? g.lineTo(X, Y) : g.moveTo(X, Y); } };
-  g.lineWidth = 1; g.lineJoin = 'round';
-  for (let f = WT_NF - 1; f >= 0; f--) { line(frames[f], f); g.strokeStyle = on ? 'rgba(200,200,206,' + (0.22 + 0.22 * (1 - f / (WT_NF - 1))).toFixed(2) + ')' : 'rgba(120,120,126,.3)'; g.stroke(); }
-  const tp = u * (WT_NF - 1);
-  line(cur, tp); g.strokeStyle = on ? DISPC.or : DISPC.orD; g.lineWidth = 2; g.stroke();
-  const sx = w - 16, t0 = 22, b0 = hh - 12, py = b0 - u * (b0 - t0);
-  g.fillStyle = DISPC.grid2; g.fillRect(sx, t0, 2, b0 - t0); g.fillStyle = on ? DISPC.or : DISPC.orD; g.fillRect(sx, py, 2, b0 - py); g.fillRect(sx - 4, Math.round(py) - 2, 10, 4);
-}
+const wtStack = (g, w, hh, wave, pos, on = true) => lvStack(g, w, hh, wave, pos, { on });
 // drag on a stacked display: up / down moves its control (lo..hi over 90 px)
 const wtDrag = (k, j, lo, hi) => ({ onDown: () => { const q = j(); return { j: q, p: k.get(q) }; }, onMove: (x, y, dx, dy, s) => k.set(s.j, clamp(s.p - dy / 90 * (hi(s.j) - lo(s.j)), lo(s.j), hi(s.j))) });
 

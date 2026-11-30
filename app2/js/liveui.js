@@ -120,6 +120,23 @@ function cardAcc(c) {
 export function withCardAcc(c, fn) { const prev = dispAcc; dispAcc = cardAcc(c); try { return fn(); } finally { dispAcc = prev; } }
 export const DISPC = { bg: '#141519', grid: '#2a2b30', grid2: '#3b3c42', ink: '#9b9ca4',   // hex: some drawings add an alpha suffix
   get or() { return dispAcc || tok('--accent', '#fdb443'); }, orD: '#7f67be', get bl() { return dispAcc || tok('--accent', '#62cffa'); }, sel: '#4a4458', selD: '#332d41' };
+// the Wavetable look (Live's Wavetable, fxkit VI[11]) for any shape a control morphs: a stack of frames in perspective - the shape at 9
+// steps of that control, thin and grey -, the current frame bright in the card's accent at its place, a position bar on the right.
+// wave(u, N) -> N samples of the shape at u (0..1 along the stack); pos 0..1. o.norm: 'frame' (each frame at full height: the SHAPE
+// moves - oscillators) or 'all' (one scale: the level moves too - transfer curves); o.on false = dimmed
+export function lvStack(g, w, hh, wave, pos, o = {}) {
+  const NF = 9, N = 160, frames = []; for (let f = 0; f < NF; f++) frames.push(wave(f / (NF - 1), N));
+  const u = Math.max(0, Math.min(1, pos)), cur = wave(u, N), on = o.on !== false;
+  const pk1 = (a) => { let m = 0; for (const v of a) m = Math.max(m, Math.abs(v)); return m; };
+  const all = Math.max(0.05, ...frames.map(pk1), pk1(cur)), peak = (a) => (o.norm === 'all' ? all : (pk1(a) > 0.02 ? pk1(a) : 1));
+  const L = 10, sk = 1.8, wv = w - 40 - (NF - 1) * sk, base = hh - (o.bottom ?? 16), top = o.top ?? 30, step = (base - top) / (NF - 1), amp = Math.min(22, hh * 0.18);
+  const line = (arr, f) => { const pk = peak(arr); g.beginPath(); for (let x = 0; x < arr.length; x++) { const X = L + f * sk + (x / (arr.length - 1)) * wv, Y = base - f * step - arr[x] / pk * amp; x ? g.lineTo(X, Y) : g.moveTo(X, Y); } };
+  g.lineWidth = 1; g.lineJoin = 'round';
+  for (let f = NF - 1; f >= 0; f--) { line(frames[f], f); g.strokeStyle = on ? 'rgba(200,200,206,' + (0.22 + 0.22 * (1 - f / (NF - 1))).toFixed(2) + ')' : 'rgba(120,120,126,.3)'; g.stroke(); }
+  line(cur, u * (NF - 1)); g.strokeStyle = on ? DISPC.or : DISPC.orD; g.lineWidth = 2; g.stroke();
+  const sx = w - 16, t0 = top - 8, b0 = hh - 12, py = b0 - u * (b0 - t0);
+  g.fillStyle = DISPC.grid2; g.fillRect(sx, t0, 2, b0 - t0); g.fillStyle = on ? DISPC.or : DISPC.orD; g.fillRect(sx, py, 2, b0 - py); g.fillRect(sx - 4, Math.round(py) - 2, 10, 4);
+}
 export function lvDisp(w, hh, draw, o = {}) {
   const c = document.createElement('canvas'), d = Math.min(3, window.devicePixelRatio || 1);
   c.width = Math.round(w * d); c.height = Math.round(hh * d); c.className = 'lv-disp' + (o.cls ? ' ' + o.cls : '');

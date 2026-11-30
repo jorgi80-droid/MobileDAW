@@ -3,7 +3,7 @@
 // dynamics and shapers, the gain shapes of Tremolo / Autoduck, echo taps of the delays, the decay of the reverbs. Values are the
 // module's normalized FLM params (get(i)). Laws ported from Honeydew (https://github.com/daijro/honeydew, GPL-3.0-or-later).
 // Copyright (C) 2026 daijro and the Honeydew contributors (original Rust); port (C) MobileDAW contributors. GPL-3.0-or-later.
-import { DISPC, lvPath } from './liveui.js';
+import { DISPC, lvPath, lvStack } from './liveui.js';
 
 const SR = 44100, F0 = 20, F1 = 20000, TAU = 2 * Math.PI;
 const lx = (f, w) => (Math.log(f / F0) / Math.log(F1 / F0)) * w, xl = (x, w) => F0 * Math.pow(F1 / F0, x / w);
@@ -109,11 +109,11 @@ export const FLM_GRAPH = {
   },
   28: (g, w, hh, p) => { const ig = -24 + 48 * p(1), og = -24 + 48 * p(2), th = -24 + 24 * p(4); dyn(g, w, hh, (i) => Math.min(i + ig, th) + og); },
   5: (g, w, hh, p) => { const th = db(Math.pow(10, 1.2 * p(1) - 1.2)), og = 36 * p(3) - 24; dyn(g, w, hh, (i) => Math.min(i, th) - th + og); },
-  6: (g, w, hh, p) => {   // Distortion: the left channel's shaper, its Gain and Bias
-    const left = Math.min(2 * p(4), 1), d = p(1), mode = Math.trunc(3 * p(5)), b0 = 2 * p(6) - 1, bias = b0 * b0 * b0 * b0 * b0, gain = Math.pow(10, 1.2 * p(3) - 1.2);
-    const dr = mode === 0 ? Math.pow(10, 5 * d * left) - 1 : mode === 1 ? Math.pow(10, 4 * d * left) - 0.99 : mode === 2 ? 20 * d * d * left : Math.pow(10, 3 * d * d * left);
-    const sh = (x) => { const s = x + bias; if (mode === 0) return (dr + 1) * s / (1 + dr * Math.abs(s)); if (mode === 1) return Math.tanh(dr * s) / Math.tanh(dr); if (mode === 2) return s >= 0 ? 1 + (s - 1) * Math.pow(10, -dr * s) : -1 + (s + 1) * Math.pow(10, dr * s); return clamp(dr * s, -1, 1); };
-    curve(g, w, hh, (x) => sh(x) * gain);
+  6: (g, w, hh, p) => {   // Distortion: the left channel's shaper, its Gain and Bias - in the Wavetable look, the stack runs Drive 0..100 %
+    const left = Math.min(2 * p(4), 1), mode = Math.trunc(3 * p(5)), b0 = 2 * p(6) - 1, bias = b0 * b0 * b0 * b0 * b0, gain = Math.pow(10, 1.2 * p(3) - 1.2);
+    const shOf = (d) => { const dr = mode === 0 ? Math.pow(10, 5 * d * left) - 1 : mode === 1 ? Math.pow(10, 4 * d * left) - 0.99 : mode === 2 ? 20 * d * d * left : Math.pow(10, 3 * d * d * left);
+      return (x) => { const s = x + bias; if (mode === 0) return (dr + 1) * s / (1 + dr * Math.abs(s)); if (mode === 1) return Math.tanh(dr * s) / Math.tanh(dr); if (mode === 2) return s >= 0 ? 1 + (s - 1) * Math.pow(10, -dr * s) : -1 + (s + 1) * Math.pow(10, dr * s); return clamp(dr * s, -1, 1); }; };
+    lvStack(g, w, hh, (d, N) => { const sh = shOf(d), a = new Float32Array(N); for (let x = 0; x < N; x++) a[x] = clamp(sh(2 * x / (N - 1) - 1) * gain, -1.2, 1.2); return a; }, p(1), { norm: 'all', top: 22 });
   },
   41: (g, w, hh, p) => { const idx = Math.min(Math.round(p(1) * 6), 6), drive = Math.pow(10, 2 * p(5)); curve(g, w, hh, (x) => wsShape(idx, p(3), p(4), drive * x)); },
   46: (g, w, hh, p) => {   // Tremolo: the gain over one LFO cycle, between Min and Max
@@ -225,8 +225,9 @@ const EZ = 0.18, ET = 0.1, EB = 0.94, ES = 0.1;   // envelope picture: a time ta
 const envX = (p, e) => { const P = (q) => Math.sqrt(p(q + e)) * EZ, a = P(70) + P(74), d = a + P(82) + P(86), r = d + ES + P(98); return { pre: P(70), a, h: a + P(82), d, s: d + ES, r }; };
 export const env3Pos = (e) => [(p) => [envX(p, e).a, ET], (p) => [envX(p, e).d, ET + (1 - p(94 + e)) * (EB - ET)], (p) => [envX(p, e).r, EB]];
 export const FLM_IGRAPH = {
-  tbWave: (g, w, hh, p) => { const pw = clamp(0.5 + 0.45 * p(11), 0.001, 0.999), m = p(1);
-    wave(g, w, hh, (t) => { const sw = saw(t), pu = sw - saw(wrap(t + pw)); return (pu + (sw - pu) * m) * 0.9; }); txt(g, 'Oscillator', 6, 12); },
+  tbWave: (g, w, hh, p) => { const pw = clamp(0.5 + 0.45 * p(11), 0.001, 0.999);   // the Wavetable look: the stack runs Wave (pulse 0 .. saw 1) at this PW
+    lvStack(g, w, hh, (m, N) => { const a = new Float32Array(N); for (let x = 0; x < N; x++) { const t = wrap(x / (N - 1) * 2), sw = saw(t), pu = sw - saw(wrap(t + pw)); a[x] = pu + (sw - pu) * m; } return a; }, p(1), { top: 26 });
+    txt(g, 'Oscillator', 6, 12); },
   tbFilter: (g, w, hh, p) => { const fc = tbHz(p), q = 0.6 + 7 * p(3); response(g, w, hh, (f) => db20(pole2(f / fc, q) * pole2(f / fc, 0.6)), 30); txt(g, 'Filter', 6, 12); },
   osc3: (i) => (g, w, hh, p) => { const sh = Math.min(6, Math.round(p(1 + i) * 6)), inv = p(4 + i) > 0.5 ? -1 : 1, ph = p(7 + i) - 0.5;
     if (sh === 6) { g.fillStyle = DISPC.grid; g.fillRect(0, Math.round(hh / 2), w, 1); txt(g, 'Custom (belum didukung)', w / 2, hh / 2 - 6, 'center'); }
